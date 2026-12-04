@@ -532,13 +532,13 @@
     const todayRecord = history[today] && history[today][state.difficulty];
 
     if (dailySweepBtnLabel) {
-      dailySweepBtnLabel.textContent = `⚡ DAILY #${puzzleNum}`;
+      dailySweepBtnLabel.textContent = `⚡ DAILY SWEEP #${puzzleNum} (${diffLabel})`;
     }
     if (dailySweepStatusSub) {
       if (todayRecord) {
-        dailySweepStatusSub.textContent = 'Done · Practice';
+        dailySweepStatusSub.textContent = `Completed (${todayRecord.score}/${DIFFICULTIES[state.difficulty].targetCount} · ${todayRecord.rank}) • Tap for Practice`;
       } else {
-        dailySweepStatusSub.textContent = '1 try';
+        dailySweepStatusSub.textContent = 'Seeded Daily Board • 1 Scored Attempt';
       }
     }
     if (btnStartDailySweep) {
@@ -703,13 +703,9 @@
 
     const startSpan = document.getElementById('homeStartMainText');
     if (startSpan) {
-      startSpan.textContent = 'START';
-    }
-    if (homeStartDiffLabel) {
-      const homePat = HOME_PATTERN_SHORT[state.pattern] || 'Spiral';
-      homeStartDiffLabel.textContent = isOffline
-        ? `Offline · ${homePat}`
-        : `${DIFFICULTIES[state.difficulty].label} · ${homePat}`;
+      startSpan.textContent = isOffline
+        ? 'START SURVIVAL SWEEP (60s)'
+        : 'START 60s CHALLENGE';
     }
 
     updateHighScoreBadges();
@@ -2453,14 +2449,6 @@
     mixed: 'HYBRID CHAOS',
   };
 
-  const HOME_PATTERN_SHORT = {
-    spiral: 'Spiral',
-    zigzag: 'Zig-Zag',
-    random: 'Random',
-    wave: 'Harmonic',
-    mixed: 'Hybrid',
-  };
-
   const levelSelectModal = document.getElementById('levelSelectModal');
   const settingsModal = document.getElementById('settingsModal');
   const trajectoryModal = document.getElementById('trajectoryModal');
@@ -2683,10 +2671,9 @@
       settingThemeValue.textContent = activeTheme.label;
     }
     if (homeStartDiffLabel) {
-      const homePat = HOME_PATTERN_SHORT[state.pattern] || 'Spiral';
       homeStartDiffLabel.textContent = state.isOfflineMode
-        ? `Offline · ${homePat}`
-        : `${DIFFICULTIES[state.difficulty].label} · ${homePat}`;
+        ? `OFFLINE // ${patUpper}`
+        : `${diffUpper} // ${patUpper}`;
     }
 
     if (difficultyGrid) {
