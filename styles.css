@@ -1853,11 +1853,13 @@ body.results-active .site-footer {
   font-size: 0.55rem;
 }
 
-/* Prominent Start Challenge Button with Dynamic Difficulty Header */
+/* Prominent Start Challenge Button */
 .home-start-btn {
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 20px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px 16px;
   border: 3px solid var(--accent-color);
   box-shadow: 0 0 24px var(--border-subtle);
 }
@@ -1878,6 +1880,16 @@ body.results-active .site-footer {
   justify-content: center;
   gap: 10px;
   font-size: 0.78rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.start-btn-main-row svg {
+  flex-shrink: 0;
+}
+
+#homeStartMainText {
+  text-align: center;
 }
 
 /* Stacked Gameplay Toggles (Theme Primary when ON, Grey when OFF) */
