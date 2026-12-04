@@ -106,7 +106,7 @@
         </div>
         <div>
           <h1 class="brand-title">BrainSweep</h1>
-          <p class="brand-subtitle" id="brandSubtitle" hidden></p>
+          <p class="brand-subtitle" id="brandSubtitle">SYS://BRAINSWEEP_V1.1</p>
         </div>
       </div>
 
@@ -186,10 +186,10 @@
 
     <!-- Main Game Stage -->
     <main class="stage-wrapper">
-      <!-- Offline Status Banner -->
+      <!-- Offline Survival Sweep Status Banner -->
       <div class="offline-banner" id="offlineStageBanner" hidden>
-        <span>Offline</span>
-        <span class="offline-banner-sub" id="offlineStageBest">Best: 0</span>
+        <span>⚡ OFFLINE MODE: SURVIVAL SWEEP</span>
+        <span class="offline-banner-sub" id="offlineStageBest">Best Offline Score: 0</span>
       </div>
 
       <!-- Horizontally Centered Next Target HUD Dock Directly Above Arena -->
@@ -205,8 +205,17 @@
 
       <!-- Outer Extraction Ring / Drop Zone -->
       <div class="extraction-frame" id="extractionFrame">
+        <div class="extraction-ring-label top-label">
+          <span>↑ FLICK NUMBERS OUT IN ORDER ↑</span>
+        </div>
         <div class="extraction-ring-label bottom-label">
-          <span>DROP ZONE</span>
+          <span>↓ DROP ZONE ↓</span>
+        </div>
+        <div class="extraction-ring-label left-label">
+          <span>← EXTRACT</span>
+        </div>
+        <div class="extraction-ring-label right-label">
+          <span>EXTRACT →</span>
         </div>
 
         <!-- Inner Playable Arena where numbers move -->
@@ -222,9 +231,9 @@
           <!-- Tap-To-Play / Offscreen Pause Overlay (Phase 5.1) -->
           <div class="arena-overlay-card" id="tapToPlayOverlay" hidden>
             <div class="arena-overlay-inner">
-              <span class="badge-pill" id="tapOverlayBadge">BrainSweep</span>
+              <span class="badge-pill" id="tapOverlayBadge">60-SECOND NUMBER RUSH</span>
               <h2 class="arena-overlay-title" id="tapOverlayTitle">TAP TO PLAY</h2>
-              <p class="arena-overlay-sub" id="tapOverlaySub">Find the next target. Flick it out.</p>
+              <p class="arena-overlay-sub" id="tapOverlaySub">Spot the NEXT TARGET number, skip decoys, and flick it out of the arena!</p>
               <button type="button" class="primary-btn" id="btnTapToPlayAction">TAP TO PLAY</button>
             </div>
           </div>
@@ -232,17 +241,18 @@
           <!-- First-Time Interactive Tutorial Overlay (Phase 6.1) -->
           <div class="arena-overlay-card" id="tutorialOverlay" hidden>
             <div class="arena-overlay-inner tutorial-inner">
+              <span class="badge-pill">QUICK TUTORIAL // 5 SECONDS</span>
               <h2 class="arena-overlay-title" id="tutorialTargetPrompt">FIND &amp; FLICK THE TARGET</h2>
               <div class="tutorial-gesture-demo" aria-hidden="true">
                 <span class="tutorial-demo-node" id="tutorialDemoNode">#2</span>
                 <span class="tutorial-demo-arrow">↗ FLICK OUT!</span>
               </div>
               <p class="arena-overlay-sub">
-                Check <strong>NEXT TARGET</strong>, flick it out. Decoys cost time.
+                Numbers have random gaps! Always check <strong>NEXT TARGET</strong> above and flick it out. Skip decoys (grabbing a decoy costs time).
               </p>
               <div class="tutorial-btn-row">
                 <button type="button" class="secondary-btn" id="btnSkipTutorial">Skip</button>
-                <button type="button" class="primary-btn" id="btnStartFromTutorial">Got it</button>
+                <button type="button" class="primary-btn" id="btnStartFromTutorial">GOT IT — PLAY</button>
               </div>
             </div>
           </div>
@@ -262,7 +272,8 @@
       <!-- Collected Numbers Tray at bottom -->
       <section class="extracted-tray" aria-label="Extracted Numbers Sequence">
         <div class="tray-header">
-          <span class="tray-hint" id="trayStatusText">Find #1</span>
+          <span class="tray-title">EXTRACTED SEQUENCE</span>
+          <span class="tray-hint" id="trayStatusText">Find #1 — skip the decoys!</span>
         </div>
         <div class="tray-slots" id="extractedSlots"></div>
       </section>
@@ -283,17 +294,11 @@
          ===================================================================== -->
     <div class="modal-backdrop home-screen-backdrop active" id="setupModal" role="dialog" aria-modal="true" aria-labelledby="setupBadgePill">
       <div class="modal-card home-screen-card">
-        <!-- Logo & Title + Top Right Hamburger Menu -->
+        <!-- Top Right Hamburger Menu Strip + Daily Streak Badge -->
         <div class="home-player-strip">
-          <div class="home-brand-banner">
-            <div class="brand-logo home-brand-logo" aria-hidden="true">
-              <svg class="brainsweep-logo-svg" viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="var(--primary-text)" stroke-width="2.4">
-                <circle cx="16" cy="16" r="12" stroke-dasharray="6 4" />
-                <path d="M16 8a8 8 0 1 0 8 8" stroke-linecap="round" />
-                <circle cx="16" cy="16" r="3" fill="var(--primary-text)" stroke="none" />
-              </svg>
-            </div>
-            <h2 class="brand-title home-brand-title" id="setupBadgePill">BrainSweep</h2>
+          <div class="home-streak-cluster">
+            <span class="home-player-label">SYS://MENU</span>
+            <span class="streak-fire-pill" id="homeStreakBadge" title="Daily Sweep Streak">🔥 0</span>
           </div>
           <div class="hamburger-menu-wrap" id="hamburgerMenuWrap">
             <button
@@ -333,39 +338,34 @@
           </div>
         </div>
 
-        <!-- Intro Paragraph (Unchanged) -->
+        <!-- Header -->
         <div class="modal-header home-header">
+          <span class="badge-pill" id="setupBadgePill">BRAINSWEEP // NUMBER RUSH</span>
           <p id="setupSubheadline">Spot the target numbers in the moving field, skip the decoys, and flick targets out in ascending order before the 60s timer runs out.</p>
         </div>
 
-        <!-- Offline Banner (Shown only when offline) -->
+        <!-- Offline Mode Banner (Shown when device is Offline) -->
         <div class="offline-menu-panel" id="offlineMenuPanel" hidden>
           <div class="offline-banner menu-offline-banner">
-            <span>Offline</span>
+            <span>⚡ OFFLINE MODE: SURVIVAL SWEEP ⚡</span>
           </div>
         </div>
 
-        <!-- Compact Stat Chips: Streak + Best Score (No Labels) -->
-        <div class="home-chips-row">
-          <span class="streak-fire-pill home-stat-chip" id="homeStreakBadge" title="Daily Sweep Streak" aria-label="Daily Sweep Streak: 0">🔥 0</span>
-          <span class="streak-fire-pill home-stat-chip" id="homeBestScoreBlock" title="Best Score" aria-label="Best Score: 0">
-            <span aria-hidden="true">🏆</span>
-            <span id="homeBestScoreValue">0</span>
-            <span class="sr-only" id="homeBestScoreSub">Easy</span>
-          </span>
+        <!-- Highest Score Central Display (Animated Loop: Easy -> Medium -> Hard) -->
+        <div class="best-play-showcase">
+          <div class="best-play-label">HIGHEST SCORE</div>
+          <div class="best-play-block" id="homeBestScoreBlock">
+            <span class="best-play-number" id="homeBestScoreValue">0</span>
+          </div>
+          <div class="best-play-sub" id="homeBestScoreSub">EASY MODE</div>
         </div>
 
-        <!-- Tappable Mode Chip (Opens Difficulty / Trajectory Pickers) -->
-        <button type="button" class="home-mode-chip" id="btnHomeModeChip" title="Change difficulty or trajectory" aria-label="Change difficulty or trajectory">
-          <span id="homeStartDiffLabel">Easy · Spiral</span>
-          <span class="home-mode-caret" aria-hidden="true">▾</span>
-        </button>
-
-        <!-- Primary START + Secondary Daily Buttons -->
+        <!-- Start Challenge Prominent Button + Daily Sweep Button -->
         <div class="home-start-wrap">
           <button type="button" class="primary-btn home-start-btn" id="btnStartGame">
+            <span class="start-btn-diff-tag" id="homeStartDiffLabel">EASY // SPIRAL VORTEX</span>
             <div class="start-btn-main-row">
-              <span id="homeStartMainText">START</span>
+              <span id="homeStartMainText">START 60s CHALLENGE</span>
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
                 <line x1="5" y1="12" x2="19" y2="12"/>
                 <polyline points="12 5 19 12 12 19"/>
@@ -374,9 +374,35 @@
           </button>
 
           <button type="button" class="secondary-btn daily-sweep-btn" id="btnStartDailySweep">
-            <span id="dailySweepBtnLabel">Daily #13</span>
-            <small id="dailySweepStatusSub">1 try</small>
+            <span id="dailySweepBtnLabel">⚡ DAILY SWEEP #1</span>
+            <small id="dailySweepStatusSub">Seeded Daily Board • 1 Scored Attempt</small>
           </button>
+        </div>
+
+        <!-- Gameplay Toggles (Stacked Rows) -->
+        <div class="home-toggles-stack">
+          <label class="toggle-option retro-toggle-row" for="chkQuickFlick">
+            <input type="checkbox" id="chkQuickFlick" class="retro-checkbox" checked />
+            <span class="retro-checkbox-box" aria-hidden="true"></span>
+            <span class="toggle-text">
+              <strong>Quick-Flick Extraction</strong>
+              <small>Extract by dragging across the border OR flicking outward</small>
+            </span>
+          </label>
+
+          <label class="toggle-option retro-toggle-row" for="chkMemoryMode">
+            <input type="checkbox" id="chkMemoryMode" class="retro-checkbox" />
+            <span class="retro-checkbox-box" aria-hidden="true"></span>
+            <span class="toggle-text">
+              <strong>Working Memory Mode</strong>
+              <small>Hides "Next Target" HUD — remember your count!</small>
+            </span>
+          </label>
+        </div>
+
+        <!-- Home Screen Credit -->
+        <div class="modal-credit">
+          <span>BrainSweep © <span data-year>2026</span> MadeByKubo</span>
         </div>
       </div>
     </div>
@@ -388,9 +414,10 @@
       <div class="modal-card level-select-card">
         <div class="leaderboard-top-bar">
           <div class="leaderboard-title-wrap">
-            <h2>Difficulty</h2>
+            <span class="badge-pill">STAGE SELECTION // 60s LIMIT</span>
+            <h2>SELECT DIFFICULTY</h2>
           </div>
-          <button type="button" class="icon-btn icon-only modal-close-btn" id="btnCloseLevelSelect" title="Close Level Select" aria-label="Close Level Select">
+          <button type="button" class="icon-btn icon-only" id="btnCloseLevelSelect" title="Close Level Select" aria-label="Close Level Select">
             ✕
           </button>
         </div>
@@ -400,11 +427,12 @@
           <div class="level-vertical-card diff-card active" data-difficulty="easy">
             <div class="level-card-info">
               <div class="diff-top">
-                <span class="diff-name">Easy</span>
+                <span class="diff-name">EASY MODE</span>
                 <span class="diff-time">60s</span>
               </div>
-              <p class="diff-desc">12 of 20 · −1s</p>
-              <div class="diff-best" id="bestEasy">Best: —/12</div>
+              <div class="diff-range">12 / 20</div>
+              <p class="diff-desc">Pool of 20 (1–20): 12 targets &amp; 8 random decoys (−1.0s decoy penalty). Relaxed scanning pace.</p>
+              <div class="diff-best" id="bestEasy">Best: —/12 (Total: 0 pts)</div>
             </div>
             <button type="button" class="level-play-btn" data-play-diff="easy">
               <span>PLAY</span>
@@ -416,11 +444,12 @@
           <div class="level-vertical-card diff-card" data-difficulty="medium">
             <div class="level-card-info">
               <div class="diff-top">
-                <span class="diff-name">Medium</span>
+                <span class="diff-name">MEDIUM MODE</span>
                 <span class="diff-time">60s</span>
               </div>
-              <p class="diff-desc">20 of 36 · −1.5s</p>
-              <div class="diff-best" id="bestMedium">Best: —/20</div>
+              <div class="diff-range">20 / 36</div>
+              <p class="diff-desc">Pool of 36 (1–36): 20 targets &amp; 16 random decoys (−1.5s decoy penalty). Ignore the decoys!</p>
+              <div class="diff-best" id="bestMedium">Best: —/20 (Total: 0 pts)</div>
             </div>
             <button type="button" class="level-play-btn" data-play-diff="medium">
               <span>PLAY</span>
@@ -432,11 +461,12 @@
           <div class="level-vertical-card diff-card" data-difficulty="hard">
             <div class="level-card-info">
               <div class="diff-top">
-                <span class="diff-name">Hard</span>
+                <span class="diff-name">HARD MODE</span>
                 <span class="diff-time">60s</span>
               </div>
-              <p class="diff-desc">25 of 50 · −2s</p>
-              <div class="diff-best" id="bestHard">Best: —/25</div>
+              <div class="diff-range">25 / 50</div>
+              <p class="diff-desc">Pool of 50 (1–50): 25 targets &amp; 25 decoys (−2.0s decoy penalty) at high trajectory velocity.</p>
+              <div class="diff-best" id="bestHard">Best: —/25 (Total: 0 pts)</div>
             </div>
             <button type="button" class="level-play-btn" data-play-diff="hard">
               <span>PLAY</span>
@@ -444,11 +474,6 @@
             </button>
           </div>
         </div>
-
-        <button type="button" class="levels-trajectory-btn" id="btnLevelsTrajectory" title="Change trajectory" aria-label="Change trajectory">
-          <span>Trajectory</span>
-          <span class="levels-trajectory-val"><span id="levelsTrajectoryValue">Spiral Vortex</span> ▾</span>
-        </button>
       </div>
     </div>
 
@@ -459,34 +484,53 @@
       <div class="modal-card info-card">
         <div class="leaderboard-top-bar">
           <div class="leaderboard-title-wrap">
-            <h2>How to play</h2>
+            <span class="badge-pill">SYSTEM MANUAL // GUIDE</span>
+            <h2>HOW TO PLAY</h2>
           </div>
-          <button type="button" class="icon-btn icon-only modal-close-btn" id="btnCloseInfo" title="Close Help" aria-label="Close Help">
+          <button type="button" class="icon-btn icon-only" id="btnCloseInfo" title="Close Help" aria-label="Close Help">
             ✕
           </button>
         </div>
 
         <div class="info-grid">
           <div class="info-block">
-            <ul class="info-list help-short-bullets">
-              <li>• Flick numbers out in order, 1 to N.</li>
-              <li>• Decoys cost time. Skip them.</li>
-              <li>• Play the Daily every day to build your 🔥 streak.</li>
-            </ul>
+            <h3>RULES</h3>
+            <p>Spot the target numbers inside the moving arena and drag or flick them across the dashed drop zone in strict ascending order within <strong>60 seconds</strong>.</p>
+            <p>Decoy ("gap") numbers are randomly mixed into the pool. Check the centered <strong>NEXT TARGET</strong> indicator (or the Ghost Trail number spawned where you dropped your last target) and skip the decoys — grabbing a decoy costs −1.0s to −2.0s!</p>
           </div>
 
-          <button type="button" class="secondary-btn" id="btnHelpShowTutorial" style="width: 100%;">SHOW TUTORIAL AGAIN</button>
+          <div class="info-block">
+            <h3>SCORE &amp; DAILY SWEEP</h3>
+            <p>Every target number you extract before the 60-second timer expires counts toward your <strong>Session Score</strong>:</p>
+            <ul class="info-list">
+              <li>• <strong>EASY:</strong> Up to 12 points per round (−1.0s decoy penalty)</li>
+              <li>• <strong>MEDIUM:</strong> Up to 20 points per round (−1.5s decoy penalty)</li>
+              <li>• <strong>HARD:</strong> Up to 25 points per round (−2.0s decoy penalty)</li>
+            </ul>
+            <p>Play the seeded <strong>Daily Sweep</strong> every day to build your 🔥 streak and compete on the Today, This Week, and All-Time Best leaderboards!</p>
+          </div>
 
-          <footer class="help-compact-footer" aria-label="Legal and credits">
-            <a href="./privacy-policy/" class="help-footer-link">Privacy</a>
-            <span class="credit-sep" aria-hidden="true">·</span>
-            <button type="button" class="help-footer-link help-footer-btn" id="btnHelpCredits" title="BrainSweep is made by MadeByKubo" aria-expanded="false" aria-controls="helpCreditsNote">Credits</button>
-            <span class="credit-sep" aria-hidden="true">·</span>
-            <a href="https://youtube.com/@madebykubo" target="_blank" rel="noopener noreferrer" class="help-footer-link">YouTube</a>
-            <span class="credit-sep" aria-hidden="true">·</span>
-            <a href="https://www.instagram.com/madebykubo" target="_blank" rel="noopener noreferrer" class="help-footer-link">Instagram</a>
-          </footer>
-          <p class="help-credits-note" id="helpCreditsNote" hidden>BrainSweep is made by MadeByKubo © <span data-year>2026</span></p>
+          <div class="info-block">
+            <h3>PRIVACY POLICY</h3>
+            <p>We store your settings on this device and support NDPA, GDPR, and CCPA data rights.</p>
+            <div class="help-credit-links">
+              <a href="./privacy-policy/" class="footer-link">[ PRIVACY POLICY ]</a>
+            </div>
+          </div>
+
+          <div class="info-block">
+            <h3>CREDIT</h3>
+            <p>BrainSweep is made by MadeByKubo.</p>
+            <p>BrainSweep © <span data-year>2026</span> MadeByKubo</p>
+            <div class="help-credit-links">
+              <a href="https://youtube.com/@madebykubo" target="_blank" rel="noopener noreferrer" class="footer-link">[ YOUTUBE ]</a>
+              <a href="https://www.instagram.com/madebykubo" target="_blank" rel="noopener noreferrer" class="footer-link">[ INSTAGRAM ]</a>
+            </div>
+            <div style="margin-top: 10px;">
+              <button type="button" class="secondary-btn" id="btnHelpShowTutorial" style="width: 100%; padding: 10px 14px;">SHOW TUTORIAL AGAIN</button>
+            </div>
+            <p class="help-disclaimer-note">BrainSweep is an entertainment game. It is not a medical or training product.</p>
+          </div>
         </div>
       </div>
     </div>
@@ -498,9 +542,10 @@
       <div class="modal-card settings-card">
         <div class="leaderboard-top-bar">
           <div class="leaderboard-title-wrap">
-            <h2>Settings</h2>
+            <span class="badge-pill">SYSTEM CONFIGURATION</span>
+            <h2>SETTINGS</h2>
           </div>
-          <button type="button" class="icon-btn icon-only modal-close-btn" id="btnCloseSettings" title="Close Settings" aria-label="Close Settings">
+          <button type="button" class="icon-btn icon-only" id="btnCloseSettings" title="Close Settings" aria-label="Close Settings">
             ✕
           </button>
         </div>
@@ -528,70 +573,7 @@
             <span class="settings-value-badge" id="settingSoundValue">ON</span>
           </button>
 
-          <!-- 2. Quick flick Toggle Row (Moved from Home Screen) -->
-          <div class="settings-toggle-group">
-            <div class="settings-toggle-row-wrap">
-              <label class="settings-row-btn settings-toggle-label" for="chkQuickFlick" title="Extract by dragging across the border OR flicking outward">
-                <input type="checkbox" id="chkQuickFlick" class="retro-checkbox" checked />
-                <div class="settings-row-left">
-                  <div class="settings-icon-box" id="settingQuickFlickIconBox">
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                      <line x1="5" y1="19" x2="19" y2="5"/>
-                      <polyline points="10 5 19 5 19 14"/>
-                    </svg>
-                  </div>
-                  <div class="settings-row-text">
-                    <span class="settings-row-title">Quick flick</span>
-                  </div>
-                </div>
-                <span class="settings-value-badge" id="settingQuickFlickValue">ON</span>
-              </label>
-              <button
-                type="button"
-                class="settings-info-btn"
-                id="btnInfoQuickFlick"
-                title="Extract by dragging across the border OR flicking outward"
-                aria-label="About Quick flick"
-                aria-expanded="false"
-                aria-controls="quickFlickInfo"
-              >i</button>
-            </div>
-            <p class="settings-info-note" id="quickFlickInfo" hidden>Extract by dragging across the border OR flicking outward.</p>
-          </div>
-
-          <!-- 3. Memory mode Toggle Row (Moved from Home Screen) -->
-          <div class="settings-toggle-group">
-            <div class="settings-toggle-row-wrap">
-              <label class="settings-row-btn settings-toggle-label" for="chkMemoryMode" title="Hides Next Target HUD — remember your count!">
-                <input type="checkbox" id="chkMemoryMode" class="retro-checkbox" />
-                <div class="settings-row-left">
-                  <div class="settings-icon-box muted" id="settingMemoryModeIconBox">
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                      <circle cx="12" cy="12" r="9"/>
-                      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.8 2.1c-.8.5-1.3 1-1.3 2v.4"/>
-                      <circle cx="12" cy="17" r="0.8" fill="currentColor"/>
-                    </svg>
-                  </div>
-                  <div class="settings-row-text">
-                    <span class="settings-row-title">Memory mode</span>
-                  </div>
-                </div>
-                <span class="settings-value-badge off" id="settingMemoryModeValue">OFF</span>
-              </label>
-              <button
-                type="button"
-                class="settings-info-btn"
-                id="btnInfoMemoryMode"
-                title="Hides Next Target HUD — remember your count!"
-                aria-label="About Memory mode"
-                aria-expanded="false"
-                aria-controls="memoryModeInfo"
-              >i</button>
-            </div>
-            <p class="settings-info-note" id="memoryModeInfo" hidden>Hides "Next Target" HUD — remember your count!</p>
-          </div>
-
-          <!-- 4. Difficulty Cycling Row (Easy -> Medium -> Hard -> Easy) -->
+          <!-- 2. Difficulty Cycling Row (Easy -> Medium -> Hard -> Easy) -->
           <button type="button" class="settings-row-btn" id="btnSettingDifficulty">
             <div class="settings-row-left">
               <div class="settings-icon-box">
@@ -608,7 +590,7 @@
             <span class="settings-value-badge" id="settingDifficultyValue">EASY</span>
           </button>
 
-          <!-- 5. Trajectory Pattern Row (Opens Sub-Popup) -->
+          <!-- 3. Trajectory Pattern Row (Opens Sub-Popup) -->
           <button type="button" class="settings-row-btn" id="btnSettingTrajectory">
             <div class="settings-row-left">
               <div class="settings-icon-box">
@@ -617,13 +599,13 @@
                 </svg>
               </div>
               <div class="settings-row-text">
-                <span class="settings-row-title">TRAJECTORY</span>
+                <span class="settings-row-title">TRAJECTORY PATTERN</span>
               </div>
             </div>
-            <span class="settings-value-badge" id="settingTrajectoryValue">SPIRAL</span>
+            <span class="settings-value-badge" id="settingTrajectoryValue">SPIRAL VORTEX</span>
           </button>
 
-          <!-- 6. Color Theme Row (Opens Sub-Popup) -->
+          <!-- 4. Color Theme Row (Opens Sub-Popup) -->
           <button type="button" class="settings-row-btn" id="btnSettingTheme">
             <div class="settings-row-left">
               <div class="settings-icon-box">
@@ -642,7 +624,7 @@
             <span class="settings-value-badge" id="settingThemeValue">DEFAULT</span>
           </button>
 
-          <!-- 7. Large Numbers Accessibility Toggle -->
+          <!-- 5. Large Numbers Accessibility Toggle -->
           <button type="button" class="settings-row-btn" id="btnSettingLargeNumbers">
             <div class="settings-row-left">
               <div class="settings-icon-box" id="settingLargeNumbersIconBox">
@@ -659,7 +641,7 @@
             <span class="settings-value-badge off" id="settingLargeNumbersValue">OFF</span>
           </button>
 
-          <!-- 8. Reduced Motion Accessibility Toggle -->
+          <!-- 6. Reduced Motion Accessibility Toggle -->
           <button type="button" class="settings-row-btn" id="btnSettingReducedMotion">
             <div class="settings-row-left">
               <div class="settings-icon-box" id="settingReducedMotionIconBox">
@@ -676,7 +658,7 @@
             <span class="settings-value-badge off" id="settingReducedMotionValue">OFF</span>
           </button>
 
-          <!-- 9. Replay Interactive Tutorial -->
+          <!-- 7. Replay Interactive Tutorial -->
           <button type="button" class="settings-row-btn" id="btnSettingShowTutorial">
             <div class="settings-row-left">
               <div class="settings-icon-box">
@@ -695,7 +677,7 @@
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="secondary-btn" id="btnCancelSettings" style="width: 100%;">DONE</button>
+          <button type="button" class="secondary-btn" id="btnCancelSettings" style="width: 100%;">CANCEL / DONE</button>
         </div>
       </div>
     </div>
@@ -707,9 +689,10 @@
       <div class="modal-card trajectory-popup-card">
         <div class="leaderboard-top-bar">
           <div class="leaderboard-title-wrap">
-            <h2>Trajectory</h2>
+            <span class="badge-pill">MOVEMENT VECTOR</span>
+            <h2>SELECT TRAJECTORY</h2>
           </div>
-          <button type="button" class="icon-btn icon-only modal-close-btn" id="btnCloseTrajectory" title="Cancel / Close" aria-label="Close Trajectory Popup">
+          <button type="button" class="icon-btn icon-only" id="btnCloseTrajectory" title="Cancel / Close" aria-label="Close Trajectory Popup">
             ✕
           </button>
         </div>
@@ -719,6 +702,7 @@
             <span class="pattern-icon" aria-hidden="true">🌀</span>
             <div class="pattern-chip-info">
               <strong>Spiral Vortex</strong>
+              <small>Concentric inward/outward spiral orbits</small>
             </div>
           </button>
 
@@ -726,6 +710,7 @@
             <span class="pattern-icon" aria-hidden="true">⚡</span>
             <div class="pattern-chip-info">
               <strong>Zig-Zag Sweep</strong>
+              <small>Sharp angular sawtooth vectors</small>
             </div>
           </button>
 
@@ -733,6 +718,7 @@
             <span class="pattern-icon" aria-hidden="true">🎲</span>
             <div class="pattern-chip-info">
               <strong>Random Drift</strong>
+              <small>Chaotic multi-directional elastic motion</small>
             </div>
           </button>
 
@@ -740,6 +726,7 @@
             <span class="pattern-icon" aria-hidden="true">🌊</span>
             <div class="pattern-chip-info">
               <strong>Harmonic Wave</strong>
+              <small>Flowing sinusoidal streams</small>
             </div>
           </button>
 
@@ -747,6 +734,7 @@
             <span class="pattern-icon" aria-hidden="true">🔀</span>
             <div class="pattern-chip-info">
               <strong>Hybrid Chaos</strong>
+              <small>Combines spiral, zig-zag &amp; random</small>
             </div>
           </button>
         </div>
@@ -764,9 +752,10 @@
       <div class="modal-card trajectory-popup-card theme-popup-card">
         <div class="leaderboard-top-bar">
           <div class="leaderboard-title-wrap">
-            <h2>Color theme</h2>
+            <span class="badge-pill">DISPLAY PALETTE</span>
+            <h2>COLOR THEME</h2>
           </div>
-          <button type="button" class="icon-btn icon-only modal-close-btn" id="btnCloseTheme" title="Cancel / Close" aria-label="Close Color Theme Popup">
+          <button type="button" class="icon-btn icon-only" id="btnCloseTheme" title="Cancel / Close" aria-label="Close Color Theme Popup">
             ✕
           </button>
         </div>
@@ -777,7 +766,8 @@
               <span class="theme-swatch-dot" style="background: #FC6200;"></span>
             </span>
             <div class="pattern-chip-info">
-              <strong>Default</strong>
+              <strong>Default (Retro Orange)</strong>
+              <small>BG: #050200 • Primary: #FC6200 • Accent: #FFA347</small>
             </div>
           </button>
 
@@ -787,6 +777,7 @@
             </span>
             <div class="pattern-chip-info">
               <strong>Phosphor Green</strong>
+              <small>BG: #001100 • Primary: #39FF14 • Border: #00A819</small>
             </div>
           </button>
 
@@ -796,6 +787,7 @@
             </span>
             <div class="pattern-chip-info">
               <strong>Cyberpunk Cyan</strong>
+              <small>BG: #0B0C10 • Primary: #00E5FF • Accent: #FF4D9E</small>
             </div>
           </button>
 
@@ -805,6 +797,7 @@
             </span>
             <div class="pattern-chip-info">
               <strong>Vaporwave Magenta</strong>
+              <small>BG: #1A0B1F • Primary: #FF33D4 • Accent: #FFE600</small>
             </div>
           </button>
 
@@ -813,7 +806,8 @@
               <span class="theme-swatch-dot" style="background: #FFFFFF;"></span>
             </span>
             <div class="pattern-chip-info">
-              <strong>Clear</strong>
+              <strong>Clear (High Contrast)</strong>
+              <small>Plain bold sans-serif numbers • Larger radius • No scanlines</small>
             </div>
           </button>
         </div>
@@ -1045,9 +1039,10 @@
       <div class="modal-card statistics-card" id="statisticsCard">
         <div class="leaderboard-top-bar">
           <div class="leaderboard-title-wrap">
-            <h2>Statistics</h2>
+            <span class="badge-pill">PLAYER TELEMETRY // ARCHIVE</span>
+            <h2>STATISTICS</h2>
           </div>
-          <button type="button" class="icon-btn icon-only modal-close-btn" id="btnCloseStatistics" title="Close Statistics" aria-label="Close Statistics">
+          <button type="button" class="icon-btn icon-only" id="btnCloseStatistics" title="Close Statistics" aria-label="Close Statistics">
             ✕
           </button>
         </div>

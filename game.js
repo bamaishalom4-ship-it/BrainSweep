@@ -519,9 +519,7 @@
     const streakText = `🔥\u00A0${activeStreak}`;
     if (homeStreakBadge) {
       homeStreakBadge.textContent = streakText;
-      const streakLabel = `Daily Sweep Streak: ${activeStreak} day${activeStreak === 1 ? '' : 's'}`;
-      homeStreakBadge.title = streakLabel;
-      homeStreakBadge.setAttribute('aria-label', streakLabel);
+      homeStreakBadge.title = `Daily Sweep Streak: ${activeStreak} day${activeStreak === 1 ? '' : 's'}`;
     }
     if (resStreakBadge) {
       resStreakBadge.textContent = streakText;
@@ -529,17 +527,18 @@
 
     const today = getLagosDateString();
     const puzzleNum = getDailyPuzzleNumber(today);
+    const diffLabel = DIFFICULTIES[state.difficulty].label.toUpperCase();
     const history = loadDailyHistory();
     const todayRecord = history[today] && history[today][state.difficulty];
 
     if (dailySweepBtnLabel) {
-      dailySweepBtnLabel.textContent = `Daily #${puzzleNum}`;
+      dailySweepBtnLabel.textContent = `⚡ DAILY SWEEP #${puzzleNum} (${diffLabel})`;
     }
     if (dailySweepStatusSub) {
       if (todayRecord) {
-        dailySweepStatusSub.textContent = 'Done · Practice';
+        dailySweepStatusSub.textContent = `Completed (${todayRecord.score}/${DIFFICULTIES[state.difficulty].targetCount} · ${todayRecord.rank}) • Tap for Practice`;
       } else {
-        dailySweepStatusSub.textContent = '1 try';
+        dailySweepStatusSub.textContent = 'Seeded Daily Board • 1 Scored Attempt';
       }
     }
     if (btnStartDailySweep) {
@@ -615,36 +614,48 @@
     }
   }
 
-  function renderHomeScoreCarouselStep() {
+  const CAROUSEL_DIFFS = ['easy', 'medium', 'hard'];
+  let homeCarouselIdx = 0;
+
+  function renderHomeScoreCarouselStep(animate = false) {
     const homeBestScoreBlock = document.getElementById('homeBestScoreBlock');
     const homeBestScoreValue = document.getElementById('homeBestScoreValue');
     const homeBestScoreSub = document.getElementById('homeBestScoreSub');
-    if (!homeBestScoreValue) return;
+    if (!homeBestScoreValue || !homeBestScoreSub) return;
 
     if (state.isOfflineMode) {
-      const offlineBest = getOfflineBestScore();
-      homeBestScoreValue.textContent = String(offlineBest);
-      if (homeBestScoreSub) homeBestScoreSub.textContent = 'Offline';
-      if (homeBestScoreBlock) {
-        homeBestScoreBlock.title = `Best offline score: ${offlineBest}`;
-        homeBestScoreBlock.setAttribute('aria-label', `Best offline score: ${offlineBest}`);
-      }
+      homeBestScoreValue.textContent = String(getOfflineBestScore());
+      homeBestScoreSub.textContent = 'OFFLINE MODE';
       return;
     }
 
-    const diffKey = state.difficulty || 'easy';
+    const diffKey = CAROUSEL_DIFFS[homeCarouselIdx % CAROUSEL_DIFFS.length];
     const scores = loadHighScores();
     const rec = scores[diffKey];
     const diffScore = rec ? parseInt(rec.total, 10) || rec.extracted || 0 : 0;
-    const diffLabel = DIFFICULTIES[diffKey].label;
 
     homeBestScoreValue.textContent = String(diffScore);
-    if (homeBestScoreSub) homeBestScoreSub.textContent = diffLabel;
-    if (homeBestScoreBlock) {
-      homeBestScoreBlock.title = `Best score (${diffLabel}): ${diffScore}`;
-      homeBestScoreBlock.setAttribute('aria-label', `Best score (${diffLabel}): ${diffScore}`);
+    homeBestScoreSub.textContent = `${DIFFICULTIES[diffKey].label.toUpperCase()} MODE`;
+
+    if (animate && !state.reducedMotion) {
+      if (homeBestScoreBlock) {
+        homeBestScoreBlock.classList.remove('score-cycle-anim');
+        void homeBestScoreBlock.offsetWidth;
+        homeBestScoreBlock.classList.add('score-cycle-anim');
+      }
+      homeBestScoreSub.classList.remove('score-cycle-anim');
+      void homeBestScoreSub.offsetWidth;
+      homeBestScoreSub.classList.add('score-cycle-anim');
     }
   }
+
+  setInterval(() => {
+    if (!setupModal || !setupModal.classList.contains('active') || state.isOfflineMode) {
+      return;
+    }
+    homeCarouselIdx = (homeCarouselIdx + 1) % CAROUSEL_DIFFS.length;
+    renderHomeScoreCarouselStep(true);
+  }, 2400);
 
   function updateHighScoreBadges() {
     const scores = loadHighScores();
@@ -656,25 +667,25 @@
       const tot = rec ? parseInt(rec.total, 10) || rec.extracted || 0 : 0;
       if (!el) return;
       if (!rec) {
-        el.textContent = `Best: —/${cfg.targetCount}`;
+        el.textContent = `Best: —/${cfg.targetCount} (Total: 0 pts)`;
       } else {
-        el.textContent = `Best: ${rec.extracted}/${cfg.targetCount} · Total ${tot}`;
+        el.textContent = `Best: ${rec.extracted}/${cfg.targetCount} (Total: ${tot} pts)`;
       }
     });
 
     const offlineBest = getOfflineBestScore();
     if (bestOfflineEl) {
-      bestOfflineEl.textContent = `Best: ${offlineBest}`;
+      bestOfflineEl.textContent = `Best Offline Score: ${offlineBest}`;
     }
     if (offlineStageBest) {
-      offlineStageBest.textContent = `Best: ${offlineBest}`;
+      offlineStageBest.textContent = `Best Offline Score: ${offlineBest}`;
     }
 
-    renderHomeScoreCarouselStep();
+    renderHomeScoreCarouselStep(false);
     syncDailyAndStreakUI();
   }
 
-  // --- Network Status Listener (Online vs Offline Mode) ---
+  // --- Network Status Listener (Online vs Offline "Survival Sweep") ---
   function syncNetworkModeUI() {
     const isOffline = !navigator.onLine;
     state.isOfflineMode = isOffline;
@@ -692,13 +703,9 @@
 
     const startSpan = document.getElementById('homeStartMainText');
     if (startSpan) {
-      startSpan.textContent = 'START';
-    }
-    if (homeStartDiffLabel) {
-      const shortPat = SHORT_PATTERN_LABELS[state.pattern] || 'Spiral';
-      homeStartDiffLabel.textContent = isOffline
-        ? `Offline · ${shortPat}`
-        : `${DIFFICULTIES[state.difficulty].label} · ${shortPat}`;
+      startSpan.textContent = isOffline
+        ? 'START SURVIVAL SWEEP (60s)'
+        : 'START 60s CHALLENGE';
     }
 
     updateHighScoreBadges();
@@ -709,15 +716,15 @@
     syncNetworkModeUI();
     if (state.status === 'menu') {
       prepareArenaWithTapOverlay({ mode: 'offline' });
-      showArenaToast('Offline', '#1c0a00');
+      showArenaToast('OFFLINE MODE: SURVIVAL SWEEP', '#1c0a00');
     } else {
-      showArenaToast('Offline', '#1c0a00');
+      showArenaToast('Connection Lost — Offline Mode Active', '#1c0a00');
     }
   });
 
   window.addEventListener('online', () => {
     syncNetworkModeUI();
-    showArenaToast('Back online', '#1c0a00');
+    showArenaToast('Back Online — Standard Modes Unlocked', '#1c0a00');
   });
 
   // --- 2. Randomize Decoy Placement (Online "Gap" Rule, Seeded for Daily Sweep) ---
@@ -1290,12 +1297,12 @@
   // --- Helper: Dynamic Tray Hint (Phase 6.1) ---
   function formatUpcomingQueueText() {
     if (state.isOfflineMode) {
-      return `Find #${state.nextTarget}`;
+      return `Find #${state.nextTarget} — skip the decoys (−2.0s)!`;
     }
     if (state.memoryMode) {
-      return `Target ${state.currentStepIndex + 1} of ${state.targetCount}`;
+      return `Memory Mode: Target ${state.currentStepIndex + 1} of ${state.targetCount}`;
     }
-    return `Find #${state.nextTarget}`;
+    return `Find #${state.nextTarget} — skip the decoys!`;
   }
 
   // --- Extraction Logic ---
@@ -1912,16 +1919,18 @@
       const puzzleNum = getDailyPuzzleNumber(state.dailyDateKey);
       if (tapOverlayBadge) {
         tapOverlayBadge.textContent = state.isOfflineMode
-          ? 'Offline'
+          ? 'OFFLINE MODE // SURVIVAL SWEEP'
           : state.isDailyMode
-            ? `Daily #${puzzleNum}`
-            : DIFFICULTIES[state.difficulty].label;
+            ? `DAILY SWEEP #${puzzleNum}`
+            : `60-SECOND NUMBER RUSH // ${DIFFICULTIES[state.difficulty].label.toUpperCase()}`;
       }
       if (tapOverlayTitle) {
         tapOverlayTitle.textContent = 'TAP TO PLAY';
       }
       if (tapOverlaySub) {
-        tapOverlaySub.textContent = 'Find the next target. Flick it out.';
+        tapOverlaySub.textContent = state.isOfflineMode
+          ? 'Offline endless mode! Spot #1, #2, #3... and flick targets out. Skip decoys (−2.0s).'
+          : `Spot the NEXT TARGET (#${state.nextTarget}), skip the decoys, and flick targets out before 60s runs out!`;
       }
       if (btnTapToPlayAction) {
         btnTapToPlayAction.textContent = 'TAP TO PLAY';
@@ -2049,7 +2058,7 @@
         sound.playError();
       }
 
-      resultBadge.textContent = 'Offline';
+      resultBadge.textContent = 'OFFLINE MODE: SURVIVAL SWEEP';
       resultHeadline.textContent =
         extractedCount === 0
           ? "Time's Up! 0 Numbers Cleared"
@@ -2057,7 +2066,7 @@
       resultSubheadline.textContent =
         extractedCount === 0
           ? 'No numbers cleared this round.'
-          : `Best offline: ${bestOffline}.`;
+          : `60-second endless sweep complete. Best Offline Score: ${bestOffline}.`;
 
       if (zeroScoreHelpWrap) zeroScoreHelpWrap.hidden = extractedCount > 0;
       if (resSecondStatLabel) resSecondStatLabel.textContent = 'BEST OFFLINE';
@@ -2160,8 +2169,8 @@
 
       if (state.isDailyMode) {
         resultBadge.textContent = state.isDailyPractice
-          ? `Daily #${puzzleNum} · Practice`
-          : `Daily #${puzzleNum}`;
+          ? `DAILY SWEEP #${puzzleNum} // PRACTICE`
+          : `DAILY SWEEP #${puzzleNum}`;
       } else {
         resultBadge.textContent = completedAll ? 'CHALLENGE CONQUERED' : 'TIME EXPIRED (60.0s)';
       }
@@ -2333,7 +2342,7 @@
   const COLOR_THEMES = {
     amber: {
       id: 'amber',
-      label: 'Default',
+      label: 'DEFAULT',
       bg: '#050200',
       primary: '#FC6200',
       border: '#FC6200',
@@ -2341,7 +2350,7 @@
     },
     green: {
       id: 'green',
-      label: 'Phosphor Green',
+      label: 'PHOSPHOR GREEN',
       bg: '#001100',
       primary: '#39FF14',
       border: '#00A819',
@@ -2349,7 +2358,7 @@
     },
     cyan: {
       id: 'cyan',
-      label: 'Cyberpunk Cyan',
+      label: 'CYBERPUNK CYAN',
       bg: '#0B0C10',
       primary: '#00E5FF',
       border: '#00E5FF',
@@ -2357,7 +2366,7 @@
     },
     magenta: {
       id: 'magenta',
-      label: 'Vaporwave Magenta',
+      label: 'VAPORWAVE MAGENTA',
       bg: '#1A0B1F',
       primary: '#FF33D4',
       border: '#FF33D4',
@@ -2365,7 +2374,7 @@
     },
     clear: {
       id: 'clear',
-      label: 'Clear',
+      label: 'CLEAR (HIGH CONTRAST)',
       bg: '#0A0E14',
       primary: '#FFFFFF',
       border: '#38BDF8',
@@ -2433,19 +2442,11 @@
   }
 
   const PATTERN_LABELS = {
-    spiral: 'Spiral Vortex',
-    zigzag: 'Zig-Zag Sweep',
-    random: 'Random Drift',
-    wave: 'Harmonic Wave',
-    mixed: 'Hybrid Chaos',
-  };
-
-  const SHORT_PATTERN_LABELS = {
-    spiral: 'Spiral',
-    zigzag: 'Zig-Zag',
-    random: 'Random',
-    wave: 'Wave',
-    mixed: 'Hybrid',
+    spiral: 'SPIRAL VORTEX',
+    zigzag: 'ZIG-ZAG SWEEP',
+    random: 'RANDOM DRIFT',
+    wave: 'HARMONIC WAVE',
+    mixed: 'HYBRID CHAOS',
   };
 
   const levelSelectModal = document.getElementById('levelSelectModal');
@@ -2483,14 +2484,7 @@
   const settingLargeNumbersIconBox = document.getElementById('settingLargeNumbersIconBox');
   const settingReducedMotionValue = document.getElementById('settingReducedMotionValue');
   const settingReducedMotionIconBox = document.getElementById('settingReducedMotionIconBox');
-  const settingQuickFlickValue = document.getElementById('settingQuickFlickValue');
-  const settingQuickFlickIconBox = document.getElementById('settingQuickFlickIconBox');
-  const settingMemoryModeValue = document.getElementById('settingMemoryModeValue');
-  const settingMemoryModeIconBox = document.getElementById('settingMemoryModeIconBox');
   const homeStartDiffLabel = document.getElementById('homeStartDiffLabel');
-  const btnHomeModeChip = document.getElementById('btnHomeModeChip');
-  const btnLevelsTrajectory = document.getElementById('btnLevelsTrajectory');
-  const levelsTrajectoryValue = document.getElementById('levelsTrajectoryValue');
 
   // --- Accessible Modal Management (inert + aria-hidden + focus trap/restore) ---
   const modalTriggerStack = new WeakMap();
@@ -2646,23 +2640,7 @@
       settingSoundSvgOff.hidden = sound.enabled;
     }
 
-    // 2. Sync Quick Flick, Memory Mode & Accessibility Toggles
-    const quickFlickOn = chkQuickFlick ? chkQuickFlick.checked : state.quickFlick;
-    const memoryModeOn = chkMemoryMode ? chkMemoryMode.checked : state.memoryMode;
-    if (settingQuickFlickValue) {
-      settingQuickFlickValue.textContent = quickFlickOn ? 'ON' : 'OFF';
-      settingQuickFlickValue.classList.toggle('off', !quickFlickOn);
-    }
-    if (settingQuickFlickIconBox) {
-      settingQuickFlickIconBox.classList.toggle('muted', !quickFlickOn);
-    }
-    if (settingMemoryModeValue) {
-      settingMemoryModeValue.textContent = memoryModeOn ? 'ON' : 'OFF';
-      settingMemoryModeValue.classList.toggle('off', !memoryModeOn);
-    }
-    if (settingMemoryModeIconBox) {
-      settingMemoryModeIconBox.classList.toggle('muted', !memoryModeOn);
-    }
+    // 2. Sync Accessibility Toggles (Large Numbers & Reduced Motion)
     if (settingLargeNumbersValue) {
       settingLargeNumbersValue.textContent = state.largeNumbers ? 'ON' : 'OFF';
       settingLargeNumbersValue.classList.toggle('off', !state.largeNumbers);
@@ -2679,27 +2657,23 @@
     }
 
     // 3. Sync Difficulty, Trajectory & Theme UI
-    const diffLabel = DIFFICULTIES[state.difficulty].label;
-    const patLabel = PATTERN_LABELS[state.pattern] || 'Spiral Vortex';
-    const shortPat = SHORT_PATTERN_LABELS[state.pattern] || 'Spiral';
+    const diffUpper = DIFFICULTIES[state.difficulty].label.toUpperCase();
+    const patUpper = PATTERN_LABELS[state.pattern] || 'SPIRAL VORTEX';
     const activeTheme = getActiveThemeColors();
 
     if (settingDifficultyValue) {
-      settingDifficultyValue.textContent = diffLabel;
+      settingDifficultyValue.textContent = diffUpper;
     }
     if (settingTrajectoryValue) {
-      settingTrajectoryValue.textContent = shortPat;
-    }
-    if (levelsTrajectoryValue) {
-      levelsTrajectoryValue.textContent = patLabel;
+      settingTrajectoryValue.textContent = patUpper;
     }
     if (settingThemeValue) {
       settingThemeValue.textContent = activeTheme.label;
     }
     if (homeStartDiffLabel) {
       homeStartDiffLabel.textContent = state.isOfflineMode
-        ? `Offline · ${shortPat}`
-        : `${diffLabel} · ${shortPat}`;
+        ? `OFFLINE // ${patUpper}`
+        : `${diffUpper} // ${patUpper}`;
     }
 
     if (difficultyGrid) {
@@ -2826,7 +2800,6 @@
     chkQuickFlick.addEventListener('change', () => {
       state.quickFlick = chkQuickFlick.checked;
       savePersistedSettings();
-      syncSettingsUI();
     });
   }
 
@@ -2834,44 +2807,8 @@
     chkMemoryMode.addEventListener('change', () => {
       state.memoryMode = chkMemoryMode.checked;
       savePersistedSettings();
-      syncSettingsUI();
     });
   }
-
-  if (btnHomeModeChip) {
-    btnHomeModeChip.addEventListener('click', () => {
-      if (state.isOfflineMode) {
-        syncSettingsUI();
-        if (trajectoryModal) setModalOpen(trajectoryModal, true);
-      } else {
-        navigateToScreen('levels');
-      }
-    });
-  }
-
-  if (btnLevelsTrajectory) {
-    btnLevelsTrajectory.addEventListener('click', () => {
-      syncSettingsUI();
-      if (trajectoryModal) setModalOpen(trajectoryModal, true);
-    });
-  }
-
-  function wireDisclosureToggle(btnId, panelId) {
-    const btn = document.getElementById(btnId);
-    const panel = document.getElementById(panelId);
-    if (!btn || !panel) return;
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const willShow = panel.hidden;
-      panel.hidden = !willShow;
-      btn.setAttribute('aria-expanded', willShow ? 'true' : 'false');
-    });
-  }
-
-  wireDisclosureToggle('btnInfoQuickFlick', 'quickFlickInfo');
-  wireDisclosureToggle('btnInfoMemoryMode', 'memoryModeInfo');
-  wireDisclosureToggle('btnHelpCredits', 'helpCreditsNote');
 
   if (btnSettingSound) {
     btnSettingSound.addEventListener('click', () => {
@@ -3780,7 +3717,7 @@
     if (!entries || entries.length === 0) {
       const emptyMsg =
         activeLeaderboardBoard === 'today'
-          ? 'No Daily scores today yet. Play Daily from Home to be #1!'
+          ? 'No Daily Sweep scores today yet. Play ⚡ DAILY SWEEP from Home to be #1!'
           : 'No scores recorded for this difficulty yet. Be #1!';
       leaderboardTableBody.innerHTML = `<tr><td colspan="4" class="lb-status-cell">${emptyMsg}</td></tr>`;
       return;
