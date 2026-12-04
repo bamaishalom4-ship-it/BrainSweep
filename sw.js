@@ -3,7 +3,7 @@
  * Includes clean un-redirected response handling for Android WebAPK / Chrome PWA
  */
 
-const CACHE_NAME = 'brainsweep-pwa-v35';
+const CACHE_NAME = 'brainsweep-pwa-v36';
 const CORE_ASSETS = [
   './',
   './index.html',
