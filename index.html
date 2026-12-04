@@ -378,50 +378,72 @@
           </button>
         </div>
 
-        <!-- Gameplay Toggles (Stacked Rows) -->
-        <div class="home-toggles-stack">
-          <div class="home-toggle-group">
-            <div class="home-toggle-row-wrap">
-              <label class="toggle-option retro-toggle-row home-toggle-label" for="chkQuickFlick" title="Extract by dragging across the border OR flicking outward">
-                <input type="checkbox" id="chkQuickFlick" class="retro-checkbox" checked />
-                <span class="retro-checkbox-box" aria-hidden="true"></span>
-                <span class="toggle-text">
-                  <strong>Quick flick</strong>
-                </span>
-              </label>
-              <button
-                type="button"
-                class="home-option-info-btn"
-                id="btnHomeInfoQuickFlick"
-                title="Extract by dragging across the border OR flicking outward"
-                aria-label="About Quick flick"
-                aria-expanded="false"
-                aria-controls="homeQuickFlickDesc"
-              >i</button>
-            </div>
-            <p class="home-option-info-note" id="homeQuickFlickDesc" hidden>Extract by dragging across the border OR flicking outward</p>
-          </div>
+        <!-- Collapsible Options Row (Home Tab Only) -->
+        <div class="home-options-accordion" id="homeOptionsAccordion">
+          <button
+            type="button"
+            class="home-options-toggle"
+            id="btnHomeOptionsToggle"
+            aria-expanded="false"
+            aria-controls="homeOptionsPanel"
+            aria-label="Options"
+          >
+            <span class="home-options-label">Options</span>
+            <span class="home-options-right" aria-hidden="true">
+              <span class="home-options-dot" id="homeOptionsDot" hidden></span>
+              <span class="home-options-chevron" id="homeOptionsChevron">▾</span>
+            </span>
+          </button>
 
-          <div class="home-toggle-group">
-            <div class="home-toggle-row-wrap">
-              <label class="toggle-option retro-toggle-row home-toggle-label" for="chkMemoryMode" title="Hides &quot;Next Target&quot; HUD — remember your count!">
-                <input type="checkbox" id="chkMemoryMode" class="retro-checkbox" />
-                <span class="retro-checkbox-box" aria-hidden="true"></span>
-                <span class="toggle-text">
-                  <strong>Memory mode</strong>
-                </span>
-              </label>
-              <button
-                type="button"
-                class="home-option-info-btn"
-                id="btnHomeInfoMemoryMode"
-                title="Hides &quot;Next Target&quot; HUD — remember your count!"
-                aria-label="About Memory mode"
-                aria-expanded="false"
-                aria-controls="homeMemoryModeDesc"
-              >i</button>
+          <div class="home-options-panel" id="homeOptionsPanel" aria-hidden="true" inert>
+            <div class="home-options-panel-inner">
+              <!-- Gameplay Toggles (Stacked Rows) -->
+              <div class="home-toggles-stack">
+                <div class="home-toggle-group">
+                  <div class="home-toggle-row-wrap">
+                    <label class="toggle-option retro-toggle-row home-toggle-label" for="chkQuickFlick" title="Extract by dragging across the border OR flicking outward">
+                      <input type="checkbox" id="chkQuickFlick" class="retro-checkbox" checked />
+                      <span class="retro-checkbox-box" aria-hidden="true"></span>
+                      <span class="toggle-text">
+                        <strong>Quick flick</strong>
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      class="home-option-info-btn"
+                      id="btnHomeInfoQuickFlick"
+                      title="Extract by dragging across the border OR flicking outward"
+                      aria-label="About Quick flick"
+                      aria-expanded="false"
+                      aria-controls="homeQuickFlickDesc"
+                    >i</button>
+                  </div>
+                  <p class="home-option-info-note" id="homeQuickFlickDesc" hidden>Extract by dragging across the border OR flicking outward</p>
+                </div>
+
+                <div class="home-toggle-group">
+                  <div class="home-toggle-row-wrap">
+                    <label class="toggle-option retro-toggle-row home-toggle-label" for="chkMemoryMode" title="Hides &quot;Next Target&quot; HUD — remember your count!">
+                      <input type="checkbox" id="chkMemoryMode" class="retro-checkbox" />
+                      <span class="retro-checkbox-box" aria-hidden="true"></span>
+                      <span class="toggle-text">
+                        <strong>Memory mode</strong>
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      class="home-option-info-btn"
+                      id="btnHomeInfoMemoryMode"
+                      title="Hides &quot;Next Target&quot; HUD — remember your count!"
+                      aria-label="About Memory mode"
+                      aria-expanded="false"
+                      aria-controls="homeMemoryModeDesc"
+                    >i</button>
+                  </div>
+                  <p class="home-option-info-note" id="homeMemoryModeDesc" hidden>Hides "Next Target" HUD — remember your count!</p>
+                </div>
+              </div>
             </div>
-            <p class="home-option-info-note" id="homeMemoryModeDesc" hidden>Hides "Next Target" HUD — remember your count!</p>
           </div>
         </div>
 

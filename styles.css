@@ -3293,3 +3293,122 @@ body.embed-mode .embed-creator-credit:not([hidden]) {
   font-size: 0.9rem;
   font-weight: 700;
 }
+
+/* Home Tab Collapsible Options Row & Panel (Home Tab Only) */
+#setupModal .home-options-accordion {
+  display: flex;
+  flex-direction: column;
+}
+
+#setupModal .home-options-toggle {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--bg-color);
+  border: 2px solid color-mix(in srgb, var(--border-color) 32%, transparent);
+  color: var(--primary-text);
+  font-family: var(--font-pixel);
+  font-size: 0.56rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 175ms ease, background-color 175ms ease;
+}
+
+#setupModal .home-options-toggle:hover {
+  border-color: var(--border-subtle);
+  background: color-mix(in srgb, var(--primary-text) 8%, var(--bg-color));
+}
+
+#setupModal .home-options-toggle:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+  border-color: var(--border-color);
+}
+
+#setupModal .home-options-toggle[aria-expanded="true"] {
+  border-color: var(--border-color);
+}
+
+#setupModal .home-options-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#setupModal .home-options-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-color);
+  box-shadow: 0 0 6px var(--accent-color), 0 0 10px var(--accent-color);
+  flex-shrink: 0;
+}
+
+#setupModal .home-options-dot[hidden] {
+  display: none !important;
+}
+
+#setupModal .home-options-chevron {
+  font-size: 0.8rem;
+  line-height: 1;
+  color: var(--accent-color);
+}
+
+#setupModal .home-options-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 175ms ease, opacity 175ms ease, visibility 0s linear 175ms;
+}
+
+#setupModal .home-options-panel.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition: grid-template-rows 175ms ease, opacity 175ms ease, visibility 0s linear 0s;
+}
+
+#setupModal .home-options-panel-inner {
+  overflow: hidden;
+}
+
+#setupModal .home-options-panel .home-toggles-stack {
+  margin-top: 8px;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent-color);
+  gap: 8px;
+}
+
+#setupModal .home-options-panel .home-toggle-label {
+  min-height: 44px;
+  padding: 10px 12px;
+}
+
+:root[data-theme="clear"] #setupModal .home-options-toggle {
+  font-size: 0.85rem;
+  font-weight: 700;
+  border-color: color-mix(in srgb, var(--border-color) 42%, transparent);
+}
+
+:root[data-theme="clear"] #setupModal .home-options-toggle[aria-expanded="true"] {
+  border-color: var(--border-color);
+}
+
+:root[data-reduced-motion="true"] #setupModal .home-options-panel,
+:root[data-reduced-motion="true"] #setupModal .home-options-toggle {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #setupModal .home-options-panel,
+  #setupModal .home-options-toggle {
+    transition: none !important;
+  }
+}

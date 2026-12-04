@@ -2542,7 +2542,7 @@
     if (openModals.length === 0) return;
     const topModal = openModals[openModals.length - 1];
     const focusables = Array.from(topModal.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
-      (el) => el.offsetParent !== null && !el.closest('[hidden]')
+      (el) => el.offsetParent !== null && !el.closest('[hidden]') && !el.closest('[inert]')
     );
     if (focusables.length === 0) return;
     const first = focusables[0];
@@ -2695,6 +2695,7 @@
     }
 
     updateHighScoreBadges();
+    updateHomeOptionsDot();
   }
 
   function setBottomNavActiveTab(tabName) {
@@ -2796,10 +2797,73 @@
     }
   });
 
+  const HOME_OPTIONS_OPEN_KEY = 'bsHomeOptionsOpen';
+  const btnHomeOptionsToggle = document.getElementById('btnHomeOptionsToggle');
+  const homeOptionsPanel = document.getElementById('homeOptionsPanel');
+  const homeOptionsDot = document.getElementById('homeOptionsDot');
+  const homeOptionsChevron = document.getElementById('homeOptionsChevron');
+
+  function updateHomeOptionsDot() {
+    const isCustom =
+      (chkQuickFlick ? !chkQuickFlick.checked : false) ||
+      (chkMemoryMode ? chkMemoryMode.checked : false);
+    if (homeOptionsDot) {
+      homeOptionsDot.hidden = !isCustom;
+    }
+    if (btnHomeOptionsToggle) {
+      btnHomeOptionsToggle.setAttribute(
+        'aria-label',
+        isCustom ? 'Options, custom settings on' : 'Options'
+      );
+    }
+  }
+
+  function setHomeOptionsOpen(isOpen, persist = true) {
+    if (!btnHomeOptionsToggle || !homeOptionsPanel) return;
+    const open = Boolean(isOpen);
+    btnHomeOptionsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (homeOptionsChevron) {
+      homeOptionsChevron.textContent = open ? '▴' : '▾';
+    }
+    homeOptionsPanel.classList.toggle('is-open', open);
+    homeOptionsPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) {
+      homeOptionsPanel.removeAttribute('inert');
+    } else {
+      homeOptionsPanel.setAttribute('inert', '');
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(HOME_OPTIONS_OPEN_KEY, open ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }
+
+  function initHomeOptionsAccordion() {
+    let savedOpen = false;
+    try {
+      savedOpen = localStorage.getItem(HOME_OPTIONS_OPEN_KEY) === '1';
+    } catch {
+      savedOpen = false;
+    }
+    setHomeOptionsOpen(savedOpen, false);
+    updateHomeOptionsDot();
+  }
+
+  if (btnHomeOptionsToggle) {
+    btnHomeOptionsToggle.addEventListener('click', () => {
+      const currentlyOpen = btnHomeOptionsToggle.getAttribute('aria-expanded') === 'true';
+      setHomeOptionsOpen(!currentlyOpen, true);
+    });
+  }
+
   if (chkQuickFlick) {
     chkQuickFlick.addEventListener('change', () => {
       state.quickFlick = chkQuickFlick.checked;
       savePersistedSettings();
+      updateHomeOptionsDot();
     });
   }
 
@@ -2807,6 +2871,7 @@
     chkMemoryMode.addEventListener('change', () => {
       state.memoryMode = chkMemoryMode.checked;
       savePersistedSettings();
+      updateHomeOptionsDot();
     });
   }
 
@@ -5138,6 +5203,7 @@
     el.textContent = currentYearText;
   });
   loadPersistedSettings();
+  initHomeOptionsAccordion();
   applyEmbedUrlParams();
   syncPlayerProfileUI();
   initIosInstallPrompt();
