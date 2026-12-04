@@ -532,13 +532,13 @@
     const todayRecord = history[today] && history[today][state.difficulty];
 
     if (dailySweepBtnLabel) {
-      dailySweepBtnLabel.textContent = `⚡ DAILY SWEEP #${puzzleNum} (${diffLabel})`;
+      dailySweepBtnLabel.textContent = `⚡ DAILY #${puzzleNum}`;
     }
     if (dailySweepStatusSub) {
       if (todayRecord) {
-        dailySweepStatusSub.textContent = `Completed (${todayRecord.score}/${DIFFICULTIES[state.difficulty].targetCount} · ${todayRecord.rank}) • Tap for Practice`;
+        dailySweepStatusSub.textContent = 'Done · Practice';
       } else {
-        dailySweepStatusSub.textContent = 'Seeded Daily Board • 1 Scored Attempt';
+        dailySweepStatusSub.textContent = '1 try';
       }
     }
     if (btnStartDailySweep) {
@@ -625,7 +625,7 @@
 
     if (state.isOfflineMode) {
       homeBestScoreValue.textContent = String(getOfflineBestScore());
-      homeBestScoreSub.textContent = 'OFFLINE MODE';
+      homeBestScoreSub.textContent = 'OFFLINE';
       return;
     }
 
@@ -635,7 +635,7 @@
     const diffScore = rec ? parseInt(rec.total, 10) || rec.extracted || 0 : 0;
 
     homeBestScoreValue.textContent = String(diffScore);
-    homeBestScoreSub.textContent = `${DIFFICULTIES[diffKey].label.toUpperCase()} MODE`;
+    homeBestScoreSub.textContent = DIFFICULTIES[diffKey].label.toUpperCase();
 
     if (animate && !state.reducedMotion) {
       if (homeBestScoreBlock) {
@@ -703,9 +703,13 @@
 
     const startSpan = document.getElementById('homeStartMainText');
     if (startSpan) {
-      startSpan.textContent = isOffline
-        ? 'START SURVIVAL SWEEP (60s)'
-        : 'START 60s CHALLENGE';
+      startSpan.textContent = 'START';
+    }
+    if (homeStartDiffLabel) {
+      const homePat = HOME_PATTERN_SHORT[state.pattern] || 'Spiral';
+      homeStartDiffLabel.textContent = isOffline
+        ? `Offline · ${homePat}`
+        : `${DIFFICULTIES[state.difficulty].label} · ${homePat}`;
     }
 
     updateHighScoreBadges();
@@ -2449,6 +2453,14 @@
     mixed: 'HYBRID CHAOS',
   };
 
+  const HOME_PATTERN_SHORT = {
+    spiral: 'Spiral',
+    zigzag: 'Zig-Zag',
+    random: 'Random',
+    wave: 'Harmonic',
+    mixed: 'Hybrid',
+  };
+
   const levelSelectModal = document.getElementById('levelSelectModal');
   const settingsModal = document.getElementById('settingsModal');
   const trajectoryModal = document.getElementById('trajectoryModal');
@@ -2671,9 +2683,10 @@
       settingThemeValue.textContent = activeTheme.label;
     }
     if (homeStartDiffLabel) {
+      const homePat = HOME_PATTERN_SHORT[state.pattern] || 'Spiral';
       homeStartDiffLabel.textContent = state.isOfflineMode
-        ? `OFFLINE // ${patUpper}`
-        : `${diffUpper} // ${patUpper}`;
+        ? `Offline · ${homePat}`
+        : `${DIFFICULTIES[state.difficulty].label} · ${homePat}`;
     }
 
     if (difficultyGrid) {
@@ -2809,6 +2822,22 @@
       savePersistedSettings();
     });
   }
+
+  function wireHomeInfoToggle(btnId, noteId) {
+    const btn = document.getElementById(btnId);
+    const note = document.getElementById(noteId);
+    if (!btn || !note) return;
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const willShow = note.hidden;
+      note.hidden = !willShow;
+      btn.setAttribute('aria-expanded', willShow ? 'true' : 'false');
+    });
+  }
+
+  wireHomeInfoToggle('btnHomeInfoQuickFlick', 'homeQuickFlickDesc');
+  wireHomeInfoToggle('btnHomeInfoMemoryMode', 'homeMemoryModeDesc');
 
   if (btnSettingSound) {
     btnSettingSound.addEventListener('click', () => {

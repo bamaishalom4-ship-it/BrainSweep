@@ -297,8 +297,7 @@
         <!-- Top Right Hamburger Menu Strip + Daily Streak Badge -->
         <div class="home-player-strip">
           <div class="home-streak-cluster">
-            <span class="home-player-label">SYS://MENU</span>
-            <span class="streak-fire-pill" id="homeStreakBadge" title="Daily Sweep Streak">🔥 0</span>
+            <span class="streak-fire-pill" id="homeStreakBadge" title="Daily Sweep Streak" aria-label="Daily Sweep Streak">🔥 0</span>
           </div>
           <div class="hamburger-menu-wrap" id="hamburgerMenuWrap">
             <button
@@ -340,32 +339,32 @@
 
         <!-- Header -->
         <div class="modal-header home-header">
-          <span class="badge-pill" id="setupBadgePill">BRAINSWEEP // NUMBER RUSH</span>
+          <span class="badge-pill" id="setupBadgePill">BRAINSWEEP</span>
           <p id="setupSubheadline">Spot the target numbers in the moving field, skip the decoys, and flick targets out in ascending order before the 60s timer runs out.</p>
         </div>
 
-        <!-- Offline Mode Banner (Shown when device is Offline) -->
+        <!-- Offline Mode Banner (Shown only when device is Offline) -->
         <div class="offline-menu-panel" id="offlineMenuPanel" hidden>
           <div class="offline-banner menu-offline-banner">
-            <span>⚡ OFFLINE MODE: SURVIVAL SWEEP ⚡</span>
+            <span>Offline</span>
           </div>
         </div>
 
         <!-- Highest Score Central Display (Animated Loop: Easy -> Medium -> Hard) -->
         <div class="best-play-showcase">
-          <div class="best-play-label">HIGHEST SCORE</div>
+          <div class="best-play-label">BEST</div>
           <div class="best-play-block" id="homeBestScoreBlock">
             <span class="best-play-number" id="homeBestScoreValue">0</span>
           </div>
-          <div class="best-play-sub" id="homeBestScoreSub">EASY MODE</div>
+          <div class="best-play-sub" id="homeBestScoreSub">EASY</div>
         </div>
 
         <!-- Start Challenge Prominent Button + Daily Sweep Button -->
         <div class="home-start-wrap">
           <button type="button" class="primary-btn home-start-btn" id="btnStartGame">
-            <span class="start-btn-diff-tag" id="homeStartDiffLabel">EASY // SPIRAL VORTEX</span>
+            <span class="start-btn-diff-tag" id="homeStartDiffLabel">Easy · Spiral</span>
             <div class="start-btn-main-row">
-              <span id="homeStartMainText">START 60s CHALLENGE</span>
+              <span id="homeStartMainText">START</span>
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
                 <line x1="5" y1="12" x2="19" y2="12"/>
                 <polyline points="12 5 19 12 12 19"/>
@@ -374,35 +373,61 @@
           </button>
 
           <button type="button" class="secondary-btn daily-sweep-btn" id="btnStartDailySweep">
-            <span id="dailySweepBtnLabel">⚡ DAILY SWEEP #1</span>
-            <small id="dailySweepStatusSub">Seeded Daily Board • 1 Scored Attempt</small>
+            <span id="dailySweepBtnLabel">⚡ DAILY #1</span>
+            <small id="dailySweepStatusSub">1 try</small>
           </button>
         </div>
 
         <!-- Gameplay Toggles (Stacked Rows) -->
         <div class="home-toggles-stack">
-          <label class="toggle-option retro-toggle-row" for="chkQuickFlick">
-            <input type="checkbox" id="chkQuickFlick" class="retro-checkbox" checked />
-            <span class="retro-checkbox-box" aria-hidden="true"></span>
-            <span class="toggle-text">
-              <strong>Quick-Flick Extraction</strong>
-              <small>Extract by dragging across the border OR flicking outward</small>
-            </span>
-          </label>
+          <div class="home-toggle-group">
+            <div class="home-toggle-row-wrap">
+              <label class="toggle-option retro-toggle-row home-toggle-label" for="chkQuickFlick" title="Extract by dragging across the border OR flicking outward">
+                <input type="checkbox" id="chkQuickFlick" class="retro-checkbox" checked />
+                <span class="retro-checkbox-box" aria-hidden="true"></span>
+                <span class="toggle-text">
+                  <strong>Quick flick</strong>
+                </span>
+              </label>
+              <button
+                type="button"
+                class="home-option-info-btn"
+                id="btnHomeInfoQuickFlick"
+                title="Extract by dragging across the border OR flicking outward"
+                aria-label="About Quick flick"
+                aria-expanded="false"
+                aria-controls="homeQuickFlickDesc"
+              >i</button>
+            </div>
+            <p class="home-option-info-note" id="homeQuickFlickDesc" hidden>Extract by dragging across the border OR flicking outward</p>
+          </div>
 
-          <label class="toggle-option retro-toggle-row" for="chkMemoryMode">
-            <input type="checkbox" id="chkMemoryMode" class="retro-checkbox" />
-            <span class="retro-checkbox-box" aria-hidden="true"></span>
-            <span class="toggle-text">
-              <strong>Working Memory Mode</strong>
-              <small>Hides "Next Target" HUD — remember your count!</small>
-            </span>
-          </label>
+          <div class="home-toggle-group">
+            <div class="home-toggle-row-wrap">
+              <label class="toggle-option retro-toggle-row home-toggle-label" for="chkMemoryMode" title="Hides &quot;Next Target&quot; HUD — remember your count!">
+                <input type="checkbox" id="chkMemoryMode" class="retro-checkbox" />
+                <span class="retro-checkbox-box" aria-hidden="true"></span>
+                <span class="toggle-text">
+                  <strong>Memory mode</strong>
+                </span>
+              </label>
+              <button
+                type="button"
+                class="home-option-info-btn"
+                id="btnHomeInfoMemoryMode"
+                title="Hides &quot;Next Target&quot; HUD — remember your count!"
+                aria-label="About Memory mode"
+                aria-expanded="false"
+                aria-controls="homeMemoryModeDesc"
+              >i</button>
+            </div>
+            <p class="home-option-info-note" id="homeMemoryModeDesc" hidden>Hides "Next Target" HUD — remember your count!</p>
+          </div>
         </div>
 
         <!-- Home Screen Credit -->
         <div class="modal-credit">
-          <span>BrainSweep © <span data-year>2026</span> MadeByKubo</span>
+          <span>© MadeByKubo</span>
         </div>
       </div>
     </div>
