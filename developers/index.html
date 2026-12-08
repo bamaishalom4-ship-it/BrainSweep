@@ -824,7 +824,7 @@ window.BrainSweep.close();</pre>
             attrs.push(`data-cta-text="${escapeAttr(ctaText)}"`);
             attrs.push(`data-cta-url="${escapeAttr(ctaUrl)}"`);
           }
-          snippet = `<script\n  ${attrs.join('\n  ')}\n></script>`;
+          snippet = `<script\n  ${attrs.join('\n  ')}\n><` + `/script>`;
         } else {
           snippet = [
             `<iframe`,
