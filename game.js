@@ -5239,6 +5239,116 @@
     }
   }
 
+  function initEmbedHostCommands() {
+    if (!state.isEmbedMode) return;
+    window.addEventListener('message', (event) => {
+      try {
+        if (event.source !== window.parent) return;
+        const data = event.data;
+        if (!data || typeof data !== 'object' || data.source !== 'brainsweep-host') return;
+
+        const trustedHost =
+          window.BrainSweepAnalytics &&
+          typeof window.BrainSweepAnalytics.getTrustedEmbedHost === 'function'
+            ? window.BrainSweepAnalytics.getTrustedEmbedHost()
+            : '';
+
+        if (trustedHost) {
+          let originHost = '';
+          try {
+            originHost = new URL(event.origin).hostname.toLowerCase().replace(/^www\./, '');
+          } catch {
+            return;
+          }
+          if (originHost !== trustedHost) return;
+        }
+
+        const cmdType = typeof data.type === 'string' ? data.type : '';
+        if (!cmdType) return;
+
+        if (cmdType === 'get_state') {
+          postEmbedEvent('state', {
+            status: state.status,
+            difficulty: state.difficulty,
+            theme: state.theme,
+            isDaily: state.isDailyMode,
+          });
+          return;
+        }
+
+        if (cmdType === 'pause') {
+          if (state.status === 'playing') {
+            pauseGameWithOverlay();
+            postEmbedEvent('ack', { type: 'pause', ok: true });
+          } else {
+            postEmbedEvent('ack', { type: 'pause', ok: false });
+          }
+          return;
+        }
+
+        if (cmdType === 'resume') {
+          if (state.status === 'paused') {
+            hideArenaOverlays();
+            state.status = 'playing';
+            state.lastFrameTime = performance.now();
+            postEmbedEvent('ack', { type: 'resume', ok: true });
+          } else {
+            postEmbedEvent('ack', { type: 'resume', ok: false });
+          }
+          return;
+        }
+
+        if (cmdType === 'start') {
+          if (!state.embedLicensed) {
+            postEmbedEvent('ack', { type: 'start', ok: false });
+            return;
+          }
+          prepareArenaWithTapOverlay({ daily: false, mode: 'embed' });
+          postEmbedEvent('ack', { type: 'start', ok: true });
+          return;
+        }
+
+        if (cmdType === 'start_daily') {
+          if (!state.embedLicensed) {
+            postEmbedEvent('ack', { type: 'start_daily', ok: false });
+            return;
+          }
+          prepareArenaWithTapOverlay({ daily: true, mode: 'embed' });
+          postEmbedEvent('ack', { type: 'start_daily', ok: true });
+          return;
+        }
+
+        if (cmdType === 'set_theme') {
+          const val = typeof data.value === 'string' ? data.value.trim().toLowerCase() : '';
+          if (val && Object.prototype.hasOwnProperty.call(COLOR_THEMES, val)) {
+            applyColorTheme(val, false);
+            syncSettingsUI();
+            postEmbedEvent('ack', { type: 'set_theme', ok: true });
+          } else {
+            postEmbedEvent('ack', { type: 'set_theme', ok: false });
+          }
+          return;
+        }
+
+        if (cmdType === 'set_difficulty') {
+          const val = typeof data.value === 'string' ? data.value.trim().toLowerCase() : '';
+          if (val && Object.prototype.hasOwnProperty.call(DIFFICULTIES, val)) {
+            state.difficulty = val;
+            syncSettingsUI();
+            if (state.status === 'ready') {
+              prepareArenaWithTapOverlay({ daily: state.isDailyMode, mode: 'embed' });
+            }
+            postEmbedEvent('ack', { type: 'set_difficulty', ok: true });
+          } else {
+            postEmbedEvent('ack', { type: 'set_difficulty', ok: false });
+          }
+        }
+      } catch {
+        // ignore malformed host messages
+      }
+    });
+  }
+
   // --- Initial Boot ---
   const currentYearText = String(new Date().getFullYear());
   document.querySelectorAll('[data-year]').forEach((el) => {
@@ -5248,6 +5358,7 @@
   initHomeOptionsAccordion();
   applyEmbedUrlParams();
   initEmbedAutoResize();
+  initEmbedHostCommands();
   syncPlayerProfileUI();
   initIosInstallPrompt();
   initCookieConsentBanner();
