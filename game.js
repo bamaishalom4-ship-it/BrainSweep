@@ -5197,6 +5197,48 @@
     });
   }
 
+  function initEmbedAutoResize() {
+    if (!state.isEmbedMode) return;
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const ar = params.get('autoresize');
+      if (ar !== '1' && ar !== 'true') return;
+      const shell = document.querySelector('.app-shell');
+      if (!shell) return;
+
+      let rafPending = false;
+      let lastReportedHeight = 0;
+
+      const reportHeight = () => {
+        rafPending = false;
+        try {
+          const h = Math.ceil(shell.getBoundingClientRect().height);
+          if (h > 0 && h !== lastReportedHeight) {
+            lastReportedHeight = h;
+            postEmbedEvent('resize', { height: h });
+          }
+        } catch {
+          // ignore measurement errors
+        }
+      };
+
+      const scheduleReport = () => {
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(reportHeight);
+      };
+
+      if (typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(scheduleReport);
+        ro.observe(shell);
+      }
+      window.addEventListener('resize', scheduleReport);
+      scheduleReport();
+    } catch {
+      // ignore autoresize init errors
+    }
+  }
+
   // --- Initial Boot ---
   const currentYearText = String(new Date().getFullYear());
   document.querySelectorAll('[data-year]').forEach((el) => {
@@ -5205,6 +5247,7 @@
   loadPersistedSettings();
   initHomeOptionsAccordion();
   applyEmbedUrlParams();
+  initEmbedAutoResize();
   syncPlayerProfileUI();
   initIosInstallPrompt();
   initCookieConsentBanner();
