@@ -3424,3 +3424,244 @@ body.embed-mode .embed-creator-credit:not([hidden]) {
     transition: none !important;
   }
 }
+
+/* =====================================================================
+   PLAN 002: COMPACT EMBED LAYOUT (320x420, 360x480, 400x640, 640x640)
+   ===================================================================== */
+
+:root[data-embed="true"],
+body.embed-mode {
+  height: 100%;
+  overflow: hidden;
+}
+
+:root[data-embed="true"] #brandSubtitle,
+body.embed-mode #brandSubtitle {
+  display: none !important;
+}
+
+:root[data-embed="true"] .app-shell,
+body.embed-mode .app-shell {
+  height: 100vh;
+  height: 100dvh;
+  padding: 6px 8px;
+  gap: 4px;
+  overflow: hidden;
+}
+
+:root[data-embed="true"] .top-bar,
+body.embed-mode .top-bar {
+  padding: 5px 8px;
+  gap: 6px;
+}
+
+:root[data-embed="true"] .brand-logo,
+body.embed-mode .brand-logo {
+  width: 28px;
+  height: 28px;
+}
+
+:root[data-embed="true"] .brand-title,
+body.embed-mode .brand-title {
+  font-size: 0.72rem;
+}
+
+:root[data-embed="true"] .stage-wrapper,
+body.embed-mode .stage-wrapper {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 4px;
+}
+
+:root[data-embed="true"] .center-target-dock,
+body.embed-mode .center-target-dock {
+  flex-shrink: 0;
+}
+
+:root[data-embed="true"] .target-card,
+body.embed-mode .target-card {
+  padding: 4px 10px;
+  gap: 6px;
+  min-width: 0;
+}
+
+:root[data-embed="true"] .extraction-frame,
+body.embed-mode .extraction-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  --strip-h: 18px;
+  --strip-w: 10px;
+}
+
+:root[data-embed="true"] .extraction-ring-label,
+body.embed-mode .extraction-ring-label {
+  font-size: 0.36rem;
+}
+
+:root[data-embed="true"] .extracted-tray,
+body.embed-mode .extracted-tray {
+  min-height: 36px;
+  padding: 4px 8px;
+  flex-shrink: 0;
+}
+
+:root[data-embed="true"] .embed-creator-credit,
+body.embed-mode .embed-creator-credit {
+  margin-top: 0;
+  padding: 2px 4px;
+  font-size: 0.42rem;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+:root[data-embed="true"] .arena-overlay-card,
+body.embed-mode .arena-overlay-card {
+  padding: 8px;
+}
+
+:root[data-embed="true"] .arena-overlay-inner,
+body.embed-mode .arena-overlay-inner {
+  padding: 10px 12px;
+  gap: 6px;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+@media (max-height: 560px) {
+  :root[data-embed="true"] .app-shell,
+  body.embed-mode .app-shell {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+
+  :root[data-embed="true"] .top-bar,
+  body.embed-mode .top-bar {
+    padding: 3px 6px;
+    gap: 4px;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  :root[data-embed="true"] .top-bar .brand,
+  body.embed-mode .top-bar .brand {
+    display: none !important;
+  }
+
+  :root[data-embed="true"] .top-bar .hud-bar,
+  body.embed-mode .top-bar .hud-bar {
+    order: 1;
+    width: auto;
+    flex: 1 1 auto;
+    gap: 4px;
+  }
+
+  :root[data-embed="true"] .top-bar .top-actions,
+  body.embed-mode .top-bar .top-actions {
+    order: 2;
+    width: auto;
+    flex-shrink: 0;
+    gap: 4px;
+  }
+
+  :root[data-embed="true"] .hud-card,
+  :root[data-embed="true"] .timer-card,
+  body.embed-mode .hud-card,
+  body.embed-mode .timer-card {
+    padding: 3px 5px;
+    min-width: 0;
+  }
+
+  :root[data-embed="true"] .hud-label,
+  body.embed-mode .hud-label {
+    font-size: 9px;
+    margin-bottom: 1px;
+  }
+
+  :root[data-embed="true"] .hud-value,
+  body.embed-mode .hud-value {
+    font-size: 0.56rem;
+  }
+
+  :root[data-embed="true"] .icon-btn,
+  body.embed-mode .icon-btn {
+    padding: 4px 6px;
+    min-height: 30px;
+  }
+
+  :root[data-embed="true"] .icon-btn.has-label .btn-label,
+  body.embed-mode .icon-btn.has-label .btn-label {
+    display: none;
+  }
+
+  :root[data-embed="true"] .target-card,
+  body.embed-mode .target-card {
+    padding: 3px 8px;
+    gap: 6px;
+  }
+
+  :root[data-embed="true"] .target-card .hud-label,
+  body.embed-mode .target-card .hud-label {
+    font-size: 10px;
+    margin-bottom: 0;
+  }
+
+  :root[data-embed="true"] .target-card .hud-value,
+  body.embed-mode .target-card .hud-value {
+    font-size: 0.72rem;
+  }
+
+  :root[data-embed="true"] .extraction-frame,
+  body.embed-mode .extraction-frame {
+    --strip-h: 15px;
+    --strip-w: 8px;
+  }
+
+  :root[data-embed="true"] .extracted-tray,
+  body.embed-mode .extracted-tray {
+    min-height: 30px;
+    padding: 3px 6px;
+  }
+
+  :root[data-embed="true"] .tray-header,
+  body.embed-mode .tray-header {
+    font-size: 0.42rem;
+    margin-bottom: 2px;
+  }
+
+  :root[data-embed="true"] .arena-overlay-card,
+  body.embed-mode .arena-overlay-card {
+    padding: 4px;
+  }
+
+  :root[data-embed="true"] .arena-overlay-inner,
+  body.embed-mode .arena-overlay-inner {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+
+  :root[data-embed="true"] .arena-overlay-inner .badge-pill,
+  body.embed-mode .arena-overlay-inner .badge-pill {
+    font-size: 0.38rem;
+    padding: 2px 6px;
+  }
+
+  :root[data-embed="true"] .arena-overlay-title,
+  body.embed-mode .arena-overlay-title {
+    font-size: 0.66rem;
+    line-height: 1.2;
+  }
+
+  :root[data-embed="true"] .arena-overlay-sub,
+  body.embed-mode .arena-overlay-sub {
+    font-size: 0.85rem;
+    line-height: 1.15;
+  }
+
+  :root[data-embed="true"] #btnTapToPlayAction,
+  body.embed-mode #btnTapToPlayAction {
+    padding: 7px 10px;
+    font-size: 0.56rem;
+    min-height: 34px;
+  }
+}
