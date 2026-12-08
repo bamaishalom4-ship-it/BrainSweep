@@ -1,0 +1,19 @@
+{
+  "name": "brainsweep",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check game.js && node --check analytics.js && node --check config.js && node --check sw.js",
+    "lint": "eslint .",
+    "test": "playwright test",
+    "serve": "serve . -l 4173"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "@playwright/test": "^1.51.1",
+    "eslint": "^9.22.0",
+    "globals": "^16.0.0",
+    "serve": "^14.2.4"
+  }
+}
