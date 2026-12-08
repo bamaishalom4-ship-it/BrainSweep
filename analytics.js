@@ -272,17 +272,51 @@
     }
   }
 
+  function getTrustedEmbedOrigin() {
+    try {
+      if (
+        window.location &&
+        window.location.ancestorOrigins &&
+        window.location.ancestorOrigins.length > 0
+      ) {
+        const candidate = window.location.ancestorOrigins[0];
+        if (candidate && candidate !== 'null') {
+          const parsed = new URL(candidate);
+          if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+            return parsed.origin;
+          }
+        }
+      }
+    } catch {
+      // ignore invalid ancestorOrigins
+    }
+
+    try {
+      if (document.referrer) {
+        const refUrl = new URL(document.referrer);
+        if (refUrl.protocol === 'https:' || refUrl.protocol === 'http:') {
+          return refUrl.origin;
+        }
+      }
+    } catch {
+      // ignore invalid referrer URL
+    }
+
+    return '*';
+  }
+
   function postEmbedMessage(type, payload = {}) {
     if (!isEmbedContext()) return;
     try {
       if (window.parent && window.parent !== window) {
+        const targetOrigin = getTrustedEmbedOrigin();
         window.parent.postMessage(
           {
             source: 'brainsweep',
             type,
             payload: sanitizeProps(payload),
           },
-          '*'
+          targetOrigin
         );
       }
     } catch {
