@@ -3665,3 +3665,28 @@ body.embed-mode .arena-overlay-inner {
     min-height: 34px;
   }
 }
+
+/* Plan 002 Step 6: Scroll-friendly touch in embed mode (arena canvas stays touch-action: none) */
+:root[data-embed="true"] .app-shell,
+:root[data-embed="true"] .top-bar,
+:root[data-embed="true"] .stage-wrapper,
+:root[data-embed="true"] .center-target-dock,
+:root[data-embed="true"] .extraction-frame,
+:root[data-embed="true"] .extracted-tray,
+:root[data-embed="true"] .embed-sponsor-bar,
+:root[data-embed="true"] .embed-creator-credit,
+body.embed-mode .app-shell,
+body.embed-mode .top-bar,
+body.embed-mode .stage-wrapper,
+body.embed-mode .center-target-dock,
+body.embed-mode .extraction-frame,
+body.embed-mode .extracted-tray,
+body.embed-mode .embed-sponsor-bar,
+body.embed-mode .embed-creator-credit {
+  touch-action: pan-y;
+}
+
+:root[data-embed="true"] #gameCanvas,
+body.embed-mode #gameCanvas {
+  touch-action: none;
+}
