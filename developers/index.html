@@ -381,6 +381,25 @@
       <section class="panel" aria-label="Embed Snippet Configuration">
         <h2>1. CONFIGURE YOUR EMBED WIDGET</h2>
 
+        <div class="field-row">
+          <div class="field-group">
+            <label for="selEmbedMethod">EMBED METHOD</label>
+            <select id="selEmbedMethod">
+              <option value="script" selected>Script tag (Recommended)</option>
+              <option value="iframe">Iframe</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="selWidgetMode">WIDGET MODE</label>
+            <select id="selWidgetMode">
+              <option value="inline" selected>Inline (Embedded in page)</option>
+              <option value="launcher">Launcher (Floating button)</option>
+              <option value="modal">Modal (Popup dialog)</option>
+            </select>
+          </div>
+        </div>
+
         <div class="field-group">
           <label for="inpDomain">PUBLISHER CUSTOM DOMAIN (FOR ATTRIBUTION)</label>
           <input type="text" id="inpDomain" placeholder="e.g. puzzles.dailynews.com" value="publisher.example.com" />
@@ -548,14 +567,18 @@
           </div>
 
           <div class="doc-card">
-            <h3>HOST PAGE POSTMESSAGE EVENTS API</h3>
-            <p>In embed mode (<code>?embed=true</code>), BrainSweep emits real-time events to your parent page via <code>window.parent.postMessage</code>:</p>
-            <pre class="code-output" style="font-size: 0.78rem;">window.addEventListener('message', (event) => {
-  if (event.data &amp;&amp; event.data.source === 'brainsweep') {
-    // event.data.type: 'ready' | 'start' | 'end' | 'cta_click'
-    console.log(event.data.type, event.data.payload);
-  }
-});</pre>
+            <h3>HOST PAGE POSTMESSAGE &amp; WIDGET API</h3>
+            <p>Use <code>window.BrainSweep</code> (with <code>widget.js</code>) or raw <code>window.parent.postMessage</code>:</p>
+            <pre class="code-output" style="font-size: 0.78rem;">// Outbound events: 'ready' | 'start' | 'end' | 'cta_click' | 'resize' | 'ack' | 'state'
+window.BrainSweep.on('end', (payload) => {
+  console.log('Round finished:', payload);
+});
+
+// Inbound host commands: 'pause' | 'resume' | 'start' | 'start_daily' | 'set_theme' | 'set_difficulty' | 'get_state'
+window.BrainSweep.send('get_state');
+window.BrainSweep.send('set_theme', 'green');
+window.BrainSweep.open();
+window.BrainSweep.close();</pre>
           </div>
         </div>
       </div>
@@ -622,6 +645,56 @@
               <td><code>1</code> | <code>true</code></td>
               <td>Signals that the host Publisher has obtained analytics consent from the visitor. Without this, analytics remains off in embed mode.</td>
             </tr>
+            <tr>
+              <td><span class="param-code">autoresize=1</span></td>
+              <td><code>1</code> | <code>true</code></td>
+              <td>Emits debounced <code>resize</code> postMessage events with <code>{ height }</code> whenever the widget shell height changes. Enabled automatically by <code>widget.js</code>.</td>
+            </tr>
+            <tr>
+              <td><span class="param-code">input=tap</span></td>
+              <td><code>tap</code> | <code>flick</code></td>
+              <td>Enables opt-in Tap mode so players can tap/click target numbers directly instead of flicking.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 style="margin-top: 10px;">5. HOST COMMANDS, EVENTS &amp; WIDGET API</h2>
+      <div class="table-scroll-wrap">
+        <table class="param-table">
+          <thead>
+            <tr>
+              <th>EVENT / COMMAND</th>
+              <th>DIRECTION</th>
+              <th>DETAILS</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="param-code">ready | start | end | cta_click</span></td>
+              <td>Widget → Host</td>
+              <td>Core lifecycle events emitted with sanitized payloads (no PII).</td>
+            </tr>
+            <tr>
+              <td><span class="param-code">resize</span></td>
+              <td>Widget → Host</td>
+              <td>Emitted when <code>autoresize=1</code> is set: <code>{ height }</code> in CSS pixels.</td>
+            </tr>
+            <tr>
+              <td><span class="param-code">ack | state</span></td>
+              <td>Widget → Host</td>
+              <td>Command acknowledgements (<code>{ type, ok }</code>) and <code>get_state</code> replies (<code>{ status, difficulty, theme, isDaily }</code>).</td>
+            </tr>
+            <tr>
+              <td><span class="param-code">pause | resume | start | start_daily</span></td>
+              <td>Host → Widget</td>
+              <td>Control round lifecycle via <code>BrainSweep.send(type)</code> or <code>postMessage({ source: 'brainsweep-host', type })</code>.</td>
+            </tr>
+            <tr>
+              <td><span class="param-code">set_theme | set_difficulty | get_state</span></td>
+              <td>Host → Widget</td>
+              <td>Dynamically switch validated theme/difficulty or query current embed state.</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -639,6 +712,8 @@
 
   <script>
     (function () {
+      const selEmbedMethod = document.getElementById('selEmbedMethod');
+      const selWidgetMode = document.getElementById('selWidgetMode');
       const inpDomain = document.getElementById('inpDomain');
       const selDifficulty = document.getElementById('selDifficulty');
       const selTheme = document.getElementById('selTheme');
@@ -703,24 +778,67 @@
         return { query: params.toString(), domain };
       }
 
+      function escapeAttr(val) {
+        return String(val || '')
+          .replace(/&/g, '&amp;')
+          .replace(/"/g, '&quot;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
       function updateSnippetAndPreview(reloadIframe = true) {
         const { query, domain } = buildQueryString();
         const baseOrigin = getBaseOrigin();
         const publicUrl = `${baseOrigin}/?${query}`;
         const widthVal = selWidth.value || '100%';
+        const method = selEmbedMethod ? selEmbedMethod.value : 'script';
+        const widgetMode = selWidgetMode ? selWidgetMode.value : 'inline';
 
-        const snippet = [
-          `<iframe`,
-          `  src="${publicUrl}"`,
-          `  width="${widthVal}"`,
-          `  height="640"`,
-          `  style="border: 0; max-width: 100%; overflow: hidden; display: block;"`,
-          `  loading="lazy"`,
-          `  allow="autoplay"`,
-          `  data-publisher-domain="${domain}"`,
-          `  title="BrainSweep Number Rush Game"`,
-          `></iframe>`
-        ].join('\n');
+        let snippet = '';
+        if (method === 'script') {
+          const widgetSrc = `${baseOrigin}/widget.js`;
+          const attrs = [
+            `async`,
+            `src="${escapeAttr(widgetSrc)}"`,
+            `data-mode="${escapeAttr(widgetMode)}"`,
+            `data-difficulty="${escapeAttr(selDifficulty.value || 'easy')}"`,
+            `data-theme="${escapeAttr(selTheme.value || 'amber')}"`,
+            `data-pattern="${escapeAttr(selPattern.value || 'spiral')}"`,
+            `data-consent="1"`,
+          ];
+          if (chkDaily && chkDaily.checked) attrs.push(`data-daily="1"`);
+          if (widgetMode === 'launcher') attrs.push(`data-label="Play"`);
+          const sponsorText = (inpSponsorText.value || '').trim().slice(0, 40);
+          if (sponsorText) attrs.push(`data-sponsor-text="${escapeAttr(sponsorText)}"`);
+          const brandColor = (inpBrandColor.value || '').trim();
+          if (/^#[0-9A-Fa-f]{6}$/.test(brandColor)) {
+            attrs.push(`data-brand-color="${escapeAttr(brandColor)}"`);
+          }
+          const brandLogo = (inpBrandLogo.value || '').trim();
+          if (/^https:\/\/.+/i.test(brandLogo)) {
+            attrs.push(`data-brand-logo="${escapeAttr(brandLogo)}"`);
+          }
+          const ctaText = (inpCtaText.value || '').trim().slice(0, 24);
+          const ctaUrl = (inpCtaUrl.value || '').trim();
+          if (ctaText && /^https:\/\/.+/i.test(ctaUrl)) {
+            attrs.push(`data-cta-text="${escapeAttr(ctaText)}"`);
+            attrs.push(`data-cta-url="${escapeAttr(ctaUrl)}"`);
+          }
+          snippet = `<script\n  ${attrs.join('\n  ')}\n></script>`;
+        } else {
+          snippet = [
+            `<iframe`,
+            `  src="${publicUrl}"`,
+            `  width="${widthVal}"`,
+            `  height="640"`,
+            `  style="border: 0; max-width: 100%; overflow: hidden; display: block;"`,
+            `  loading="lazy"`,
+            `  allow="autoplay"`,
+            `  data-publisher-domain="${domain}"`,
+            `  title="BrainSweep Number Rush Game"`,
+            `></iframe>`
+          ].join('\n');
+        }
 
         codeOutput.textContent = snippet;
 
@@ -733,6 +851,8 @@
       }
 
       [
+        selEmbedMethod,
+        selWidgetMode,
         inpDomain,
         selDifficulty,
         selTheme,
