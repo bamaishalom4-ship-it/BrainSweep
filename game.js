@@ -388,6 +388,7 @@
     ctaText: '',
     ctaUrl: '',
     quickFlick: true,
+    tapMode: false,
     memoryMode: false,
     largeNumbers: false,
     reducedMotion: false,
@@ -1476,6 +1477,10 @@
     if (!hitNode) return;
 
     if (hitNode.value === state.nextTarget) {
+      if (state.tapMode) {
+        completeNodeExtraction(hitNode);
+        return;
+      }
       state.draggingNode = hitNode;
       state.pointerId = e.pointerId;
       state.pointerX = pos.x;
@@ -2472,6 +2477,7 @@
   const btnSettingTheme = document.getElementById('btnSettingTheme');
   const btnSettingLargeNumbers = document.getElementById('btnSettingLargeNumbers');
   const btnSettingReducedMotion = document.getElementById('btnSettingReducedMotion');
+  const btnSettingTapMode = document.getElementById('btnSettingTapMode');
 
   const settingSoundIconBox = document.getElementById('settingSoundIconBox');
   const settingSoundSvgOn = document.getElementById('settingSoundSvgOn');
@@ -2484,6 +2490,8 @@
   const settingLargeNumbersIconBox = document.getElementById('settingLargeNumbersIconBox');
   const settingReducedMotionValue = document.getElementById('settingReducedMotionValue');
   const settingReducedMotionIconBox = document.getElementById('settingReducedMotionIconBox');
+  const settingTapModeValue = document.getElementById('settingTapModeValue');
+  const settingTapModeIconBox = document.getElementById('settingTapModeIconBox');
   const homeStartDiffLabel = document.getElementById('homeStartDiffLabel');
 
   // --- Accessible Modal Management (inert + aria-hidden + focus trap/restore) ---
@@ -2598,6 +2606,9 @@
           if (typeof parsed.reducedMotion === 'boolean') {
             state.reducedMotion = parsed.reducedMotion;
           }
+          if (typeof parsed.tapMode === 'boolean') {
+            state.tapMode = parsed.tapMode;
+          }
         }
       }
     } catch {
@@ -2616,6 +2627,7 @@
         memoryMode: chkMemoryMode ? chkMemoryMode.checked : false,
         largeNumbers: state.largeNumbers,
         reducedMotion: state.reducedMotion,
+        tapMode: state.tapMode,
       };
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
     } catch {
@@ -2654,6 +2666,13 @@
     }
     if (settingReducedMotionIconBox) {
       settingReducedMotionIconBox.classList.toggle('muted', !state.reducedMotion);
+    }
+    if (settingTapModeValue) {
+      settingTapModeValue.textContent = state.tapMode ? 'ON' : 'OFF';
+      settingTapModeValue.classList.toggle('off', !state.tapMode);
+    }
+    if (settingTapModeIconBox) {
+      settingTapModeIconBox.classList.toggle('muted', !state.tapMode);
     }
 
     // 3. Sync Difficulty, Trajectory & Theme UI
@@ -2953,6 +2972,14 @@
     btnSettingReducedMotion.addEventListener('click', () => {
       state.reducedMotion = !state.reducedMotion;
       applyAccessibilityFlags();
+      savePersistedSettings();
+      syncSettingsUI();
+    });
+  }
+
+  if (btnSettingTapMode) {
+    btnSettingTapMode.addEventListener('click', () => {
+      state.tapMode = !state.tapMode;
       savePersistedSettings();
       syncSettingsUI();
     });
@@ -4239,6 +4266,13 @@
         applyColorTheme(themeParam, false);
       }
 
+      const inputParam = (params.get('input') || '').toLowerCase();
+      if (inputParam === 'tap') {
+        state.tapMode = true;
+      } else if (inputParam === 'flick') {
+        state.tapMode = false;
+      }
+
       // Sanitized Sponsor Parameters (Phase 5.3)
       const rawBrandColor = (params.get('brand_color') || '').trim();
       const hexCandidate = rawBrandColor.startsWith('#') ? rawBrandColor : `#${rawBrandColor}`;
@@ -5396,6 +5430,15 @@
       setModalOpen(setupModal, true);
     }
   }
+
+  window.__brainsweepInspect = () => ({
+    status: state.status,
+    nextTarget: state.nextTarget,
+    tapMode: state.tapMode,
+    nodes: state.nodes
+      .filter((n) => !n.extracted)
+      .map((n) => ({ value: n.value, x: n.x, y: n.y, radius: n.radius })),
+  });
 
   requestAnimationFrame(tick);
 })();
