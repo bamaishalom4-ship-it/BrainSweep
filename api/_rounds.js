@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { computeHeadlineScore, computeMaxPlausibleHeadlineScore } from '../src/score.js';
+
+export { computeHeadlineScore, computeMaxPlausibleHeadlineScore };
 
 // Central score validation constants (tune in one place)
 export const SCORE_VALIDATION_CONFIG = {
@@ -93,6 +96,9 @@ export function validateUsername(raw, blocklist = loadUsernameBlocklist()) {
 export function validateRoundFinish({
   difficulty,
   score,
+  points,
+  maxStreak,
+  mistakes,
   timeTakenMs,
   startedAtMs,
   nowMs = Date.now(),
@@ -127,13 +133,67 @@ export function validateRoundFinish({
     return { ok: false };
   }
 
+  const cleanMistakes =
+    mistakes === undefined || mistakes === null ? 0 : Math.floor(Number(mistakes));
+  if (!Number.isFinite(cleanMistakes) || cleanMistakes < 0 || cleanMistakes > 200) {
+    return { ok: false };
+  }
+
+  const cleanMaxStreak =
+    maxStreak === undefined || maxStreak === null ? score : Math.floor(Number(maxStreak));
+  if (!Number.isFinite(cleanMaxStreak) || cleanMaxStreak < 0 || cleanMaxStreak > score) {
+    return { ok: false };
+  }
+
+  const expectedPoints = computeHeadlineScore({
+    found: score,
+    targetCount: maxTargets,
+    timeTakenMs,
+    maxStreak: cleanMaxStreak,
+    mistakes: cleanMistakes,
+    totalDurationMs: SCORE_VALIDATION_CONFIG.ROUND_DURATION_MS,
+  });
+
+  if (points !== undefined && points !== null) {
+    if (typeof points !== 'number' || !Number.isInteger(points) || points < 0) {
+      return { ok: false };
+    }
+    const maxAllowedPoints = computeMaxPlausibleHeadlineScore(
+      score,
+      maxTargets,
+      timeTakenMs,
+      SCORE_VALIDATION_CONFIG.ROUND_DURATION_MS
+    );
+    if (score === 0 && points > 0) {
+      return { ok: false };
+    }
+    if (points > maxAllowedPoints) {
+      return { ok: false };
+    }
+  }
+
+  const validatedPoints =
+    typeof points === 'number' && Number.isInteger(points) ? points : expectedPoints;
+
   if (username !== undefined && username !== null && String(username).trim() !== '') {
     const userCheck = validateUsername(username, blocklist);
     if (!userCheck.ok) return { ok: false };
-    return { ok: true, username: userCheck.username };
+    return {
+      ok: true,
+      username: userCheck.username,
+      points: validatedPoints,
+      maxStreak: cleanMaxStreak,
+      mistakes: cleanMistakes,
+    };
   }
 
-  return { ok: true, username: '' };
+  return {
+    ok: true,
+    username: '',
+    points: validatedPoints,
+    maxStreak: cleanMaxStreak,
+    mistakes: cleanMistakes,
+  };
 }
 
 export function hashIdentifier(value, salt = '') {

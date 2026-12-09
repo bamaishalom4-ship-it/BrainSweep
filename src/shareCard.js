@@ -3,7 +3,9 @@
  */
 export async function renderShareCardBlob({
   score,
+  foundCount,
   targetCount,
+  timeTaken,
   difficultyLabel,
   isDaily,
   dailyNum,
@@ -58,12 +60,23 @@ export async function renderShareCardBlob({
   ctx.font = 'bold 34px "Press Start 2P", monospace';
   ctx.fillText(modeText, size / 2, 290);
 
-  // Big Score N/total
+  // Big unified headline Score (points) + supporting Found / Time line
   const safeScore = Math.max(0, parseInt(score, 10) || 0);
   const safeTotal = Math.max(1, parseInt(targetCount, 10) || 12);
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = 'bold 136px "Press Start 2P", monospace';
-  ctx.fillText(`${safeScore}/${safeTotal}`, size / 2, 530);
+  ctx.font = 'bold 124px "Press Start 2P", monospace';
+  ctx.fillText(`${safeScore}`, size / 2, 505);
+
+  const supportParts = [];
+  if (foundCount !== undefined && foundCount !== null) {
+    supportParts.push(`${Math.max(0, parseInt(foundCount, 10) || 0)}/${safeTotal} FOUND`);
+  }
+  if (Number.isFinite(Number(timeTaken)) && Number(timeTaken) > 0) {
+    supportParts.push(`${Number(timeTaken).toFixed(1)}s`);
+  }
+  ctx.fillStyle = accent;
+  ctx.font = 'bold 30px "Press Start 2P", monospace';
+  ctx.fillText(supportParts.length > 0 ? supportParts.join(' · ') : 'POINTS', size / 2, 575);
 
   // Difficulty pill
   const diffText = String(difficultyLabel || 'EASY').toUpperCase();

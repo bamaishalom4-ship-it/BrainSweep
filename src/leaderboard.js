@@ -35,6 +35,7 @@ export function upsertLocalLeaderboardMirror(
     email,
     difficulty,
     sessionScore,
+    foundCount,
     timeTakenMs = 60000,
     isDaily = false,
     exactTotal,
@@ -46,6 +47,10 @@ export function upsertLocalLeaderboardMirror(
   const normEmail = email.trim().toLowerCase();
   const existing = rows.find((r) => String(r.username).trim().toLowerCase() === normUser);
   const addScore = Math.max(0, parseInt(sessionScore, 10) || 0);
+  const cleanFound =
+    foundCount !== undefined && foundCount !== null
+      ? Math.max(0, parseInt(foundCount, 10) || 0)
+      : addScore;
   const cleanTimeMs = Math.max(100, parseInt(timeTakenMs, 10) || 60000);
 
   const cumKey =
@@ -60,6 +65,12 @@ export function upsertLocalLeaderboardMirror(
       : difficulty === 'hard'
         ? 'hardBest'
         : 'easyBest';
+  const foundKey =
+    difficulty === 'medium'
+      ? 'mediumBestFound'
+      : difficulty === 'hard'
+        ? 'hardBestFound'
+        : 'easyBestFound';
   const timeKey =
     difficulty === 'medium'
       ? 'mediumBestTimeMs'
@@ -76,6 +87,7 @@ export function upsertLocalLeaderboardMirror(
       difficulty,
       isDaily: Boolean(isDaily),
       score: addScore,
+      foundCount: cleanFound,
       timeMs: cleanTimeMs,
     });
     saveLocalRoundsMirror(rounds, storage);
@@ -98,6 +110,7 @@ export function upsertLocalLeaderboardMirror(
     const prevTime = Math.max(100, parseInt(existing[timeKey], 10) || 60000);
     if (addScore > prevBest || (addScore === prevBest && addScore > 0 && cleanTimeMs < prevTime)) {
       existing[bestKey] = addScore;
+      existing[foundKey] = cleanFound;
       existing[timeKey] = cleanTimeMs;
     }
     saveLocalLeaderboardMirror(rows, storage);
@@ -113,10 +126,13 @@ export function upsertLocalLeaderboardMirror(
     mediumScore: difficulty === 'medium' ? initialTotal : 0,
     hardScore: difficulty === 'hard' ? initialTotal : 0,
     easyBest: difficulty === 'easy' ? addScore : 0,
+    easyBestFound: difficulty === 'easy' ? cleanFound : 0,
     easyBestTimeMs: difficulty === 'easy' ? cleanTimeMs : 60000,
     mediumBest: difficulty === 'medium' ? addScore : 0,
+    mediumBestFound: difficulty === 'medium' ? cleanFound : 0,
     mediumBestTimeMs: difficulty === 'medium' ? cleanTimeMs : 60000,
     hardBest: difficulty === 'hard' ? addScore : 0,
+    hardBestFound: difficulty === 'hard' ? cleanFound : 0,
     hardBestTimeMs: difficulty === 'hard' ? cleanTimeMs : 60000,
   });
   saveLocalLeaderboardMirror(rows, storage);
@@ -138,9 +154,10 @@ export function getLocalTop50ForBoard(board, difficulty, difficultiesMap, storag
       const key = String(r.username).trim().toLowerCase();
       const prev = bestByUser[key];
       const score = Number(r.score) || 0;
+      const foundCount = r.foundCount !== undefined ? Number(r.foundCount) : null;
       const timeMs = Number(r.timeMs) || 60000;
       if (!prev || score > prev.score || (score === prev.score && timeMs < prev.timeMs)) {
-        bestByUser[key] = { username: r.username, score, timeMs };
+        bestByUser[key] = { username: r.username, score, foundCount, timeMs };
       }
     });
 
@@ -151,13 +168,12 @@ export function getLocalTop50ForBoard(board, difficulty, difficultiesMap, storag
         position: idx + 1,
         username: r.username,
         score: r.score,
+        foundCount: r.foundCount,
         timeMs: r.timeMs,
       }));
   }
 
   const rows = loadLocalLeaderboardMirror(storage);
-  const maxTargets =
-    (difficultiesMap && difficultiesMap[difficulty] && difficultiesMap[difficulty].targetCount) || 12;
   const cumKey =
     difficulty === 'medium'
       ? 'mediumScore'
@@ -170,6 +186,12 @@ export function getLocalTop50ForBoard(board, difficulty, difficultiesMap, storag
       : difficulty === 'hard'
         ? 'hardBest'
         : 'easyBest';
+  const foundKey =
+    difficulty === 'medium'
+      ? 'mediumBestFound'
+      : difficulty === 'hard'
+        ? 'hardBestFound'
+        : 'easyBestFound';
   const timeKey =
     difficulty === 'medium'
       ? 'mediumBestTimeMs'
@@ -179,9 +201,10 @@ export function getLocalTop50ForBoard(board, difficulty, difficultiesMap, storag
 
   return rows
     .map((r) => {
-      const best = Number(r[bestKey]) || Math.min(maxTargets, Number(r[cumKey]) || 0);
+      const best = Number(r[bestKey]) || Number(r[cumKey]) || 0;
+      const foundCount = r[foundKey] !== undefined ? Number(r[foundKey]) : null;
       const timeMs = Number(r[timeKey]) || 60000;
-      return { username: r.username, score: best, timeMs };
+      return { username: r.username, score: best, foundCount, timeMs };
     })
     .filter((r) => r.username && r.score > 0)
     .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.timeMs - b.timeMs))
@@ -190,6 +213,7 @@ export function getLocalTop50ForBoard(board, difficulty, difficultiesMap, storag
       position: idx + 1,
       username: r.username,
       score: r.score,
+      foundCount: r.foundCount,
       timeMs: r.timeMs,
     }));
 }

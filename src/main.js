@@ -35,6 +35,7 @@ import {
   shouldShowLocalDailyReminder,
 } from './retention.js';
 import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
+import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
 
 (() => {
   // --- Central Config (Phase 0) ---
@@ -291,6 +292,7 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
     lastExtractTimestamp: 0,
 
     streak: 0,
+    maxStreak: 0,
     mistakes: 0,
     hintsUsed: 0,
     hintPulseTimer: 0,
@@ -440,14 +442,24 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
     }
   }
 
-  function saveHighScore(diff, extractedCount, targetTotal, timeTaken) {
+  function saveHighScore(diff, extractedCount, targetTotal, timeTaken, headlinePoints = 0) {
     try {
       const scores = loadHighScores();
-      const prev = scores[diff] || { extracted: 0, max: targetTotal, time: 60, total: 0 };
+      const prev = scores[diff] || {
+        extracted: 0,
+        max: targetTotal,
+        time: 60,
+        total: 0,
+        bestPoints: 0,
+      };
+      const prevBestPoints = parseInt(prev.bestPoints, 10) || 0;
       const isBetter =
-        extractedCount > 0 &&
-        (extractedCount > (prev.extracted || 0) ||
-          (extractedCount === prev.extracted && timeTaken < (prev.time || 60)));
+        headlinePoints > 0
+          ? headlinePoints > prevBestPoints ||
+            (headlinePoints === prevBestPoints && timeTaken < (prev.time || 60))
+          : extractedCount > 0 &&
+            (extractedCount > (prev.extracted || 0) ||
+              (extractedCount === prev.extracted && timeTaken < (prev.time || 60)));
 
       const cumulativeTotal =
         (parseInt(prev.total, 10) || 0) + (parseInt(extractedCount, 10) || 0);
@@ -457,18 +469,23 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
         max: targetTotal,
         time: isBetter ? timeTaken : prev.time || 60,
         total: cumulativeTotal,
+        bestPoints: Math.max(prevBestPoints, Math.round(headlinePoints || 0)),
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
       updateHighScoreBadges();
       return {
         cumulativeTotal,
         isBetter,
+        previousBestPoints: prevBestPoints,
+        bestPoints: scores[diff].bestPoints,
         bestSingle: scores[diff].extracted,
       };
     } catch {
       return {
         cumulativeTotal: extractedCount,
-        isBetter: extractedCount > 0,
+        isBetter: headlinePoints > 0 || extractedCount > 0,
+        previousBestPoints: 0,
+        bestPoints: Math.round(headlinePoints || 0),
         bestSingle: extractedCount,
       };
     }
@@ -513,7 +530,9 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
     const diffKey = CAROUSEL_DIFFS[homeCarouselIdx % CAROUSEL_DIFFS.length];
     const scores = loadHighScores();
     const rec = scores[diffKey];
-    const diffScore = rec ? parseInt(rec.total, 10) || rec.extracted || 0 : 0;
+    const diffScore = rec
+      ? parseInt(rec.bestPoints, 10) || parseInt(rec.total, 10) || rec.extracted || 0
+      : 0;
 
     homeBestScoreValue.textContent = String(diffScore);
     homeBestScoreSub.textContent = DIFFICULTIES[diffKey].label.toUpperCase();
@@ -1196,6 +1215,7 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
 
     state.currentStepIndex += 1;
     state.streak += 1;
+    state.maxStreak = Math.max(state.maxStreak || 0, state.streak);
     sound.playExtract(state.streak, state.isOfflineMode ? 30 : state.targetCount);
     const activeTheme = getActiveThemeColors();
     spawnExtractParticles(dropX, dropY, activeTheme.primary);
@@ -1833,6 +1853,7 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
     state.totalDuration = durationSec;
     state.timeRemaining = durationSec;
     state.streak = 0;
+    state.maxStreak = 0;
     state.mistakes = 0;
     state.hintsUsed = 0;
     state.hintPulseTimer = 0;
@@ -2080,7 +2101,15 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
         Math.max(0.1, state.totalDuration - state.timeRemaining)
       );
       const timeTakenMs = Math.round(timeTaken * 1000);
-      shareScore = sessionScore;
+      const headlineScore = computeHeadlineScore({
+        found: sessionScore,
+        targetCount: state.targetCount,
+        timeTakenMs,
+        maxStreak: state.maxStreak,
+        mistakes: state.mistakes,
+        totalDurationMs: state.totalDuration * 1000,
+      });
+      shareScore = headlineScore;
       shareTargetTotal = state.targetCount;
       shareTimeTaken = timeTaken;
 
@@ -2094,10 +2123,48 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
         state.difficulty,
         sessionScore,
         state.targetCount,
-        timeTaken
+        timeTaken,
+        headlineScore
       );
       const localCumulativeTotal = highScoreRes.cumulativeTotal;
       const isNewPersonalBest = highScoreRes.isBetter;
+
+      const resComparisonWrap = document.getElementById('resComparisonWrap');
+      const resComparisonLine = document.getElementById('resComparisonLine');
+      const resRankLine = document.getElementById('resRankLine');
+      const initialCmp = computeEndScreenComparison({
+        score: headlineScore,
+        previousBest: highScoreRes.previousBestPoints,
+        leaderboardEntries: null,
+      });
+      if (resComparisonWrap && resComparisonLine) {
+        resComparisonLine.textContent = initialCmp.comparisonText;
+        resComparisonLine.classList.toggle('is-new-best', initialCmp.isNewBest);
+        resComparisonWrap.hidden = false;
+      }
+      if (resRankLine) {
+        resRankLine.textContent = '';
+        resRankLine.hidden = true;
+      }
+      if (!state.isOfflineMode && navigator.onLine !== false && headlineScore > 0 && resRankLine) {
+        const boardScope = state.isDailyMode ? 'today' : 'alltime';
+        fetchLeaderboardEntries(boardScope, state.difficulty)
+          .then((entries) => {
+            if (state.status !== 'ended' || state.isOfflineMode) return;
+            const rankCmp = computeEndScreenComparison({
+              score: headlineScore,
+              previousBest: highScoreRes.previousBestPoints,
+              leaderboardEntries: entries,
+            });
+            if (rankCmp.rankText) {
+              resRankLine.textContent = rankCmp.rankText;
+              resRankLine.hidden = false;
+            }
+          })
+          .catch(() => {
+            // Keep rank line hidden when offline or leaderboard unavailable
+          });
+      }
 
       recordGameStatistics(
         state.difficulty,
@@ -2166,32 +2233,32 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
       }
 
       if (zeroScoreHelpWrap) zeroScoreHelpWrap.hidden = sessionScore > 0;
-      if (resSecondStatLabel) resSecondStatLabel.textContent = 'TOTAL SCORE';
+      if (resSecondStatLabel) resSecondStatLabel.textContent = 'FOUND · TIME';
 
       if (resSessionScoreBanner) {
-        resSessionScoreBanner.textContent = `Session Score: ${sessionScore}`;
+        resSessionScoreBanner.textContent = `Score: ${headlineScore} pts`;
       }
       if (resTotalScoreBanner) {
-        resTotalScoreBanner.textContent = `Total Score: ${localCumulativeTotal}`;
+        resTotalScoreBanner.textContent = `Best: ${highScoreRes.bestPoints} pts`;
       }
 
       const resExtractedEl = document.getElementById('resExtracted');
       if (resExtractedEl) {
-        if (!state.reducedMotion && sessionScore > 0) {
+        if (!state.reducedMotion && headlineScore > 0) {
           let frame = 0;
           const totalFrames = 12;
           const stepCountUp = () => {
             frame += 1;
-            const val = Math.round((sessionScore * frame) / totalFrames);
+            const val = Math.round((headlineScore * frame) / totalFrames);
             resExtractedEl.textContent = String(val);
             if (frame < totalFrames) requestAnimationFrame(stepCountUp);
           };
           requestAnimationFrame(stepCountUp);
         } else {
-          resExtractedEl.textContent = `${sessionScore}`;
+          resExtractedEl.textContent = `${headlineScore}`;
         }
       }
-      document.getElementById('resTime').textContent = `${localCumulativeTotal}`;
+      document.getElementById('resTime').textContent = `${sessionScore}/${state.targetCount} · ${timeTaken.toFixed(1)}s`;
       const avgSpeed = sessionScore > 0 ? `${(timeTaken / sessionScore).toFixed(2)}s / #` : '—';
       document.getElementById('resAvgSpeed').textContent = avgSpeed;
       document.getElementById('resAccuracy').textContent = accuracyText;
@@ -2202,16 +2269,20 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
         dailyNum: puzzleNum,
         difficulty: state.difficulty,
         diffLabel: cfg.label,
-        score: sessionScore,
+        score: headlineScore,
+        foundCount: sessionScore,
         targetCount: state.targetCount,
         timeTaken,
+        previousBest: highScoreRes.previousBestPoints,
+        completedAll,
         rank,
         streak: getActiveStreakCount(),
       };
 
       trackEvent('game_end', {
         difficulty: state.difficulty,
-        score: sessionScore,
+        score: headlineScore,
+        found_count: sessionScore,
         target_count: state.targetCount,
         time_sec: Number(timeTaken.toFixed(1)),
         completed_all: completedAll,
@@ -2220,7 +2291,8 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
       });
       postEmbedEvent('end', {
         difficulty: state.difficulty,
-        score: sessionScore,
+        score: headlineScore,
+        foundCount: sessionScore,
         targetCount: state.targetCount,
         timeTakenMs,
         rank,
@@ -2242,6 +2314,9 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
               roundId: roundSnapshot.roundId,
               token: roundSnapshot.token,
               score: sessionScore,
+              points: headlineScore,
+              maxStreak: state.maxStreak,
+              mistakes: state.mistakes,
               timeTakenMs,
               username: (savedUser && savedUser.username) || '',
               email: (savedUser && savedUser.email) || '',
@@ -2278,7 +2353,8 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
       // Submit score (with smart registration timing & daily practice guard)
       handleGameEndLeaderboardSubmission({
         difficulty: state.difficulty,
-        sessionScore,
+        sessionScore: headlineScore,
+        foundCount: sessionScore,
         targetCount: state.targetCount,
         timeTakenMs,
         isDaily: state.isDailyMode,
@@ -3344,7 +3420,9 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
       try {
         const pngBlob = await renderShareCardBlob({
           score: summary.score ?? 0,
+          foundCount: summary.foundCount,
           targetCount: summary.targetCount ?? state.targetCount,
+          timeTaken: summary.timeTaken,
           difficultyLabel: summary.diffLabel || state.difficulty,
           isDaily: summary.mode === 'daily',
           dailyNum: summary.dailyNum || 1,
@@ -3751,14 +3829,6 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
 
   function applyBackendTotalToUI(diff, newTotal) {
     if (!Number.isFinite(newTotal)) return;
-    const resTotalScoreBanner = document.getElementById('resTotalScoreBanner');
-    const resTimeBox = document.getElementById('resTime');
-    if (resTotalScoreBanner) {
-      resTotalScoreBanner.textContent = `Total Score: ${newTotal}`;
-    }
-    if (resTimeBox && !state.isOfflineMode) {
-      resTimeBox.textContent = String(newTotal);
-    }
     try {
       const scores = loadHighScores();
       if (scores[diff]) {
@@ -3856,8 +3926,32 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
     return data;
   }
 
-  // Fetch Top 50 for a board & difficulty tab from Google Apps Script Web App (8s timeout)
+  // Fetch Top 50 for a board & difficulty tab: try first-party /api/leaderboard first, fallback to Apps Script
   async function fetchLeaderboardEntries(board, difficulty) {
+    const apiBase =
+      typeof getAppConfig().apiBase === 'string' ? getAppConfig().apiBase.replace(/\/$/, '') : '';
+    if (board === 'today' || board === 'alltime') {
+      try {
+        const usePub = Boolean(state.embedPub && state.entitlement && state.entitlement.features && state.entitlement.features.leaderboards);
+        const scope = usePub ? 'publisher' : board === 'today' ? 'daily' : 'global';
+        const params = new URLSearchParams({
+          scope,
+          difficulty,
+          limit: '50',
+        });
+        if (usePub) params.set('pub', state.embedPub);
+        const res = await fetchWithTimeout(`${apiBase}/api/leaderboard?${params.toString()}`, { method: 'GET' }, 5000);
+        if (res.ok) {
+          const json = await res.json();
+          if (json && Array.isArray(json.entries) && json.entries.length > 0) {
+            return json.entries;
+          }
+        }
+      } catch {
+        // Fallback to Apps Script / local mirror below
+      }
+    }
+
     if (!isApiUrlConfigured()) {
       return getLocalTop50ForBoard(board, difficulty);
     }
@@ -3920,7 +4014,7 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
     leaderboardTableBody.innerHTML = Array.from({ length: 5 })
       .map(
         () =>
-          '<tr class="lb-skeleton-row"><td colspan="4"><div class="lb-skeleton-bar"></div></td></tr>'
+          '<tr class="lb-skeleton-row"><td colspan="5"><div class="lb-skeleton-bar"></div></td></tr>'
       )
       .join('');
   }
@@ -3934,7 +4028,7 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
         activeLeaderboardBoard === 'today'
           ? 'No Daily Sweep scores today yet. Play ⚡ DAILY SWEEP from Home to be #1!'
           : 'No scores recorded for this difficulty yet. Be #1!';
-      leaderboardTableBody.innerHTML = `<tr><td colspan="4" class="lb-status-cell">${emptyMsg}</td></tr>`;
+      leaderboardTableBody.innerHTML = `<tr><td colspan="5" class="lb-status-cell">${emptyMsg}</td></tr>`;
       return;
     }
 
@@ -3967,6 +4061,11 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
       tdPts.className = 'col-pts';
       tdPts.textContent = String(item.score ?? 0);
 
+      const tdFound = document.createElement('td');
+      tdFound.className = 'col-found';
+      const foundVal = item.foundCount !== undefined && item.foundCount !== null ? item.foundCount : null;
+      tdFound.textContent = foundVal !== null ? String(foundVal) : '—';
+
       const tdTime = document.createElement('td');
       tdTime.className = 'col-time';
       const timeMs = Number(item.timeMs);
@@ -3975,6 +4074,7 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
       tr.appendChild(tdPos);
       tr.appendChild(tdName);
       tr.appendChild(tdPts);
+      tr.appendChild(tdFound);
       tr.appendChild(tdTime);
       leaderboardTableBody.appendChild(tr);
     });
@@ -4034,6 +4134,7 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
   function handleGameEndLeaderboardSubmission({
     difficulty,
     sessionScore,
+    foundCount,
     targetCount,
     timeTakenMs,
     isDaily,
@@ -4053,6 +4154,7 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
         email: user.email,
         difficulty,
         sessionScore,
+        foundCount,
         timeTakenMs,
         isDaily,
         roundId,
@@ -4071,6 +4173,7 @@ import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
             email: user.email,
             difficulty,
             sessionScore,
+            foundCount,
             timeTakenMs,
             isDaily,
           });

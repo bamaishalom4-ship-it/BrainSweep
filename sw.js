@@ -60,10 +60,11 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
-  // Never cache live Google Apps Script Leaderboard API or Umami Analytics requests
+  // Never cache live API, Google Apps Script Leaderboard, or Umami Analytics requests
   if (
     request.url &&
-    (request.url.includes('script.google') ||
+    (request.url.includes('/api/') ||
+      request.url.includes('script.google') ||
       request.url.includes('umami.is') ||
       request.url.includes('umami.dev'))
   ) {

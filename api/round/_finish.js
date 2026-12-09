@@ -88,6 +88,11 @@ export default async function handler(req, res) {
   const roundId = typeof body.roundId === 'string' ? body.roundId.trim() : '';
   const token = typeof body.token === 'string' ? body.token.trim() : '';
   const score = Number(body.score);
+  const points = body.points !== undefined && body.points !== null ? Number(body.points) : undefined;
+  const maxStreak =
+    body.maxStreak !== undefined && body.maxStreak !== null ? Number(body.maxStreak) : undefined;
+  const mistakes =
+    body.mistakes !== undefined && body.mistakes !== null ? Number(body.mistakes) : undefined;
   const timeTakenMs = Math.round(Number(body.timeTakenMs));
   const username = typeof body.username === 'string' ? body.username : '';
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -134,6 +139,9 @@ export default async function handler(req, res) {
     const check = validateRoundFinish({
       difficulty: round.difficulty,
       score,
+      points,
+      maxStreak,
+      mistakes,
       timeTakenMs,
       startedAtMs,
       nowMs: Date.now(),
@@ -142,16 +150,37 @@ export default async function handler(req, res) {
 
     const finalStatus = check.ok ? 'accepted' : 'rejected';
     const storedScore = Number.isInteger(score) ? Math.max(0, Math.min(9999, score)) : 0;
+    const storedPoints = check.ok ? check.points : 0;
     const storedTimeMs = Number.isFinite(timeTakenMs) ? Math.max(0, Math.min(300000, timeTakenMs)) : 60000;
 
-    await sql`
-      update rounds
-      set finished_at = now(),
-          score = ${storedScore},
-          time_ms = ${storedTimeMs},
-          status = ${finalStatus}
-      where round_id = ${roundId} and status = 'started'
-    `;
+    try {
+      await sql`
+        update rounds
+        set finished_at = now(),
+            score = ${storedScore},
+            points = ${storedPoints},
+            found_count = ${storedScore},
+            max_streak = ${check.ok ? check.maxStreak : 0},
+            mistakes = ${check.ok ? check.mistakes : 0},
+            time_ms = ${storedTimeMs},
+            status = ${finalStatus}
+        where round_id = ${roundId} and status = 'started'
+      `;
+    } catch (updateErr) {
+      // Backwards-compatible fallback when migration 2026-12-09_headline_score.sql has not been applied yet
+      if (updateErr && updateErr.code === '42703') {
+        await sql`
+          update rounds
+          set finished_at = now(),
+              score = ${storedScore},
+              time_ms = ${storedTimeMs},
+              status = ${finalStatus}
+          where round_id = ${roundId} and status = 'started'
+        `;
+      } else {
+        throw updateErr;
+      }
+    }
 
     if (!check.ok) {
       // Do not leak which validation rule failed
@@ -194,6 +223,7 @@ export default async function handler(req, res) {
       status: 'ok',
       accepted: true,
       score: storedScore,
+      points: storedPoints,
       timeMs: storedTimeMs,
     };
     if (reward) {

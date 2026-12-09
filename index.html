@@ -936,6 +936,10 @@
           </div>
           <h2 id="resultHeadline">Time's Up!</h2>
           <p id="resultSubheadline">Your speed breakdown.</p>
+          <div class="results-comparison-wrap" id="resComparisonWrap" hidden>
+            <p class="results-comparison-line" id="resComparisonLine"></p>
+            <p class="results-rank-line" id="resRankLine" hidden></p>
+          </div>
         </div>
 
         <!-- 0-Score Helpful Tip & How to Play Button (Phase 3.9) -->
@@ -946,11 +950,11 @@
 
         <div class="stats-grid">
           <div class="stat-box">
-            <span class="stat-label">SESSION SCORE</span>
+            <span class="stat-label">SCORE</span>
             <span class="stat-val accent-cyan" id="resExtracted">0</span>
           </div>
           <div class="stat-box">
-            <span class="stat-label" id="resSecondStatLabel">BEST / TOTAL</span>
+            <span class="stat-label" id="resSecondStatLabel">FOUND · TIME</span>
             <span class="stat-val mono accent-amber" id="resTime">—</span>
           </div>
           <div class="stat-box">
@@ -1105,12 +1109,13 @@
                 <th class="col-pos">POS</th>
                 <th class="col-name">NAME</th>
                 <th class="col-pts">SCORE</th>
+                <th class="col-found">FOUND</th>
                 <th class="col-time">TIME</th>
               </tr>
             </thead>
             <tbody id="leaderboardTableBody">
               <tr>
-                <td colspan="4" class="lb-status-cell">Loading global scores...</td>
+                <td colspan="5" class="lb-status-cell">Loading global scores...</td>
               </tr>
             </tbody>
           </table>

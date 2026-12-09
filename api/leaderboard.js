@@ -131,57 +131,136 @@ export function createLeaderboardHandler({ getSqlImpl = getSql } = {}) {
       }
 
       const todayKey = getLagosDateKeyServer();
-      let rows;
-      if (scope === 'daily') {
-        rows = publisherId
-          ? await sql`
+      const queryBoard = async (usePointsColumns) => {
+        if (usePointsColumns) {
+          if (scope === 'daily') {
+            return publisherId
+              ? sql`
+                  select distinct on (r.player_id)
+                    p.username,
+                    coalesce(r.points, r.score) as score,
+                    coalesce(r.found_count, r.score) as found_count,
+                    r.time_ms
+                  from rounds r
+                  join players p on p.player_id = r.player_id
+                  where r.status in ('accepted', 'imported')
+                    and r.difficulty = ${difficulty}
+                    and r.is_daily = true
+                    and r.daily_key = ${todayKey}
+                    and r.publisher_id = ${publisherId}
+                    and coalesce(r.points, r.score) > 0
+                  order by r.player_id, coalesce(r.points, r.score) desc, r.time_ms asc
+                `
+              : sql`
+                  select distinct on (r.player_id)
+                    p.username,
+                    coalesce(r.points, r.score) as score,
+                    coalesce(r.found_count, r.score) as found_count,
+                    r.time_ms
+                  from rounds r
+                  join players p on p.player_id = r.player_id
+                  where r.status in ('accepted', 'imported')
+                    and r.difficulty = ${difficulty}
+                    and r.is_daily = true
+                    and r.daily_key = ${todayKey}
+                    and coalesce(r.points, r.score) > 0
+                  order by r.player_id, coalesce(r.points, r.score) desc, r.time_ms asc
+                `;
+          }
+          if (publisherId) {
+            return sql`
               select distinct on (r.player_id)
-                p.username, r.score, r.time_ms
+                p.username,
+                coalesce(r.points, r.score) as score,
+                coalesce(r.found_count, r.score) as found_count,
+                r.time_ms
               from rounds r
               join players p on p.player_id = r.player_id
               where r.status in ('accepted', 'imported')
                 and r.difficulty = ${difficulty}
-                and r.is_daily = true
-                and r.daily_key = ${todayKey}
                 and r.publisher_id = ${publisherId}
-                and r.score > 0
-              order by r.player_id, r.score desc, r.time_ms asc
-            `
-          : await sql`
-              select distinct on (r.player_id)
-                p.username, r.score, r.time_ms
-              from rounds r
-              join players p on p.player_id = r.player_id
-              where r.status in ('accepted', 'imported')
-                and r.difficulty = ${difficulty}
-                and r.is_daily = true
-                and r.daily_key = ${todayKey}
-                and r.score > 0
-              order by r.player_id, r.score desc, r.time_ms asc
+                and coalesce(r.points, r.score) > 0
+              order by r.player_id, coalesce(r.points, r.score) desc, r.time_ms asc
             `;
-      } else if (publisherId) {
-        rows = await sql`
+          }
+          return sql`
+            select distinct on (r.player_id)
+              p.username,
+              coalesce(r.points, r.score) as score,
+              coalesce(r.found_count, r.score) as found_count,
+              r.time_ms
+            from rounds r
+            join players p on p.player_id = r.player_id
+            where r.status in ('accepted', 'imported')
+              and r.difficulty = ${difficulty}
+              and coalesce(r.points, r.score) > 0
+            order by r.player_id, coalesce(r.points, r.score) desc, r.time_ms asc
+          `;
+        }
+
+        // Fallback query when migration 2026-12-09_headline_score.sql has not been applied yet
+        if (scope === 'daily') {
+          return publisherId
+            ? sql`
+                select distinct on (r.player_id)
+                  p.username, r.score, r.score as found_count, r.time_ms
+                from rounds r
+                join players p on p.player_id = r.player_id
+                where r.status in ('accepted', 'imported')
+                  and r.difficulty = ${difficulty}
+                  and r.is_daily = true
+                  and r.daily_key = ${todayKey}
+                  and r.publisher_id = ${publisherId}
+                  and r.score > 0
+                order by r.player_id, r.score desc, r.time_ms asc
+              `
+            : sql`
+                select distinct on (r.player_id)
+                  p.username, r.score, r.score as found_count, r.time_ms
+                from rounds r
+                join players p on p.player_id = r.player_id
+                where r.status in ('accepted', 'imported')
+                  and r.difficulty = ${difficulty}
+                  and r.is_daily = true
+                  and r.daily_key = ${todayKey}
+                  and r.score > 0
+                order by r.player_id, r.score desc, r.time_ms asc
+              `;
+        }
+        if (publisherId) {
+          return sql`
+            select distinct on (r.player_id)
+              p.username, r.score, r.score as found_count, r.time_ms
+            from rounds r
+            join players p on p.player_id = r.player_id
+            where r.status in ('accepted', 'imported')
+              and r.difficulty = ${difficulty}
+              and r.publisher_id = ${publisherId}
+              and r.score > 0
+            order by r.player_id, r.score desc, r.time_ms asc
+          `;
+        }
+        return sql`
           select distinct on (r.player_id)
-            p.username, r.score, r.time_ms
+            p.username, r.score, r.score as found_count, r.time_ms
           from rounds r
           join players p on p.player_id = r.player_id
           where r.status in ('accepted', 'imported')
             and r.difficulty = ${difficulty}
-            and r.publisher_id = ${publisherId}
             and r.score > 0
           order by r.player_id, r.score desc, r.time_ms asc
         `;
-      } else {
-        rows = await sql`
-          select distinct on (r.player_id)
-            p.username, r.score, r.time_ms
-          from rounds r
-          join players p on p.player_id = r.player_id
-          where r.status in ('accepted', 'imported')
-            and r.difficulty = ${difficulty}
-            and r.score > 0
-          order by r.player_id, r.score desc, r.time_ms asc
-        `;
+      };
+
+      let rows;
+      try {
+        rows = await queryBoard(true);
+      } catch (qErr) {
+        if (qErr && qErr.code === '42703') {
+          rows = await queryBoard(false);
+        } else {
+          throw qErr;
+        }
       }
 
       const entries = (Array.isArray(rows) ? rows : [])
@@ -189,12 +268,18 @@ export function createLeaderboardHandler({ getSqlImpl = getSql } = {}) {
           b.score !== a.score ? b.score - a.score : (a.time_ms || 60000) - (b.time_ms || 60000)
         )
         .slice(0, limit)
-        .map((r, idx) => ({
-          position: idx + 1,
-          username: r.username,
-          score: r.score,
-          timeMs: r.time_ms || 60000,
-        }));
+        .map((r, idx) => {
+          const entry = {
+            position: idx + 1,
+            username: r.username,
+            score: r.score,
+            timeMs: r.time_ms || 60000,
+          };
+          if (r.found_count !== undefined && r.found_count !== null) {
+            entry.foundCount = r.found_count;
+          }
+          return entry;
+        });
 
       if (scope === 'publisher' || Boolean(publisherId)) {
         res.setHeader('Cache-Control', 'no-store');

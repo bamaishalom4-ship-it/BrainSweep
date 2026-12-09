@@ -517,6 +517,38 @@ body.playing-active .tray-hint {
   }
 }
 
+/* Part C: End-screen comparison & leaderboard Found column */
+.results-comparison-wrap {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.results-comparison-line {
+  font-family: var(--font-terminal);
+  font-size: 1.05rem;
+  color: var(--accent-color);
+  margin: 0;
+}
+
+.results-comparison-line.is-new-best {
+  color: var(--feedback-gold, #ffd166);
+}
+
+.results-rank-line {
+  font-family: var(--font-terminal);
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.col-found {
+  text-align: right;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
 /* Top Actions */
 .top-actions {
   display: flex;
