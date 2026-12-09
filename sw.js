@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './boot.js',
   './config.js',
   './analytics.js',
   './src/main.js',

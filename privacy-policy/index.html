@@ -222,18 +222,6 @@
       BrainSweep © <span data-year>2026</span> MadeByKubo
     </footer>
   </main>
-  <script>
-    (function () {
-      var cfg = window.BRAINSWEEP_CONFIG || {};
-      document.querySelectorAll('[data-cfg]').forEach(function (el) {
-        var key = el.getAttribute('data-cfg');
-        if (cfg[key]) el.textContent = cfg[key];
-      });
-      var y = String(new Date().getFullYear());
-      document.querySelectorAll('[data-year]').forEach(function (el) {
-        el.textContent = y;
-      });
-    })();
-  </script>
+  <script defer src="../legal-page.js"></script>
 </body>
 </html>

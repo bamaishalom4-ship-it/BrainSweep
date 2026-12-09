@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check src/main.js && node --check src/rng.js && node --check src/sound.js && node --check src/storage.js && node --check src/embed.js && node --check src/leaderboard.js && node --check src/achievements.js && node --check src/util/sanitize.js && node --check analytics.js && node --check config.js && node --check sw.js && node --check widget.js",
+    "check": "node --check src/main.js && node --check src/rng.js && node --check src/sound.js && node --check src/storage.js && node --check src/embed.js && node --check src/leaderboard.js && node --check src/achievements.js && node --check src/util/sanitize.js && node --check boot.js && node --check legal-page.js && node --check developers/developers.js && node --check analytics.js && node --check config.js && node --check sw.js && node --check widget.js",
     "lint": "eslint .",
     "build": "node scripts/build.mjs",
     "test": "playwright test",
