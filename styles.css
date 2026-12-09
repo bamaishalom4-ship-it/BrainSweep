@@ -4414,17 +4414,18 @@ body.playing-active .cookie-consent-banner {
   min-height: 44px;
 }
 
-#resultsModal .results-card > .results-top-row {
+#resultsModal .results-top-row {
   flex: 0 0 auto;
   display: flex;
-  align-items: stretch;
-  gap: 8px;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   min-width: 0;
 }
 
 #resultsModal .results-banner-pill {
   flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
   margin: 0;
   padding: 8px 10px;
@@ -4436,18 +4437,6 @@ body.playing-active .cookie-consent-banner {
   overflow: hidden;
   text-overflow: ellipsis;
   text-align: center;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-#resultsModal .results-streak-pill {
-  flex: 0 0 auto;
-  padding: 6px 10px;
-  font-family: var(--font-pixel);
-  font-size: clamp(10px, 2.6vw, 12px);
-  line-height: 1.2;
-  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4905,7 +4894,17 @@ body.playing-active .cookie-consent-banner {
 
   #resultsModal .results-main-col {
     gap: 12px;
-    justify-content: center;
+    justify-content: flex-start;
+  }
+
+  #resultsModal .results-top-row {
+    margin-top: auto;
+    margin-bottom: auto;
+  }
+
+  #resultsModal .results-flex-slot {
+    flex: 0 1 120px;
+    margin-bottom: auto;
   }
 
   #resultsModal .results-hero {
@@ -4916,10 +4915,6 @@ body.playing-active .cookie-consent-banner {
   #resultsModal .results-stats-row .stat-box {
     padding: 10px 6px;
     gap: 4px;
-  }
-
-  #resultsModal .results-flex-slot {
-    flex: 0 1 120px;
   }
 
   #resultsModal .results-actions-col {

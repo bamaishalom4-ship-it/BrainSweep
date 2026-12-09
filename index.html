@@ -966,16 +966,15 @@
           </button>
         </div>
 
-        <!-- Status banner + streak pill row (Screenshot 1 format) -->
-        <div class="results-badge-row results-top-row">
-          <span class="badge-pill results-banner-pill" id="resultBadge">ROUND COMPLETE</span>
-          <span class="streak-fire-pill results-streak-pill" id="resStreakBadge">🔥 0</span>
-        </div>
-
         <span class="sr-only" id="resSrAnnouncement" role="status" aria-live="polite"></span>
 
         <div class="results-body-grid">
           <div class="results-main-col">
+            <!-- Status banner centered between top divider and result title -->
+            <div class="results-badge-row results-top-row">
+              <span class="badge-pill results-banner-pill" id="resultBadge">ROUND COMPLETE</span>
+            </div>
+
             <!-- b. Single-line result title (never wraps) -->
             <h2 class="results-title" id="resultHeadline">Time's Up!</h2>
             <p id="resultSubheadline" hidden></p>
