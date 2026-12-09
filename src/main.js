@@ -32,7 +32,10 @@ import {
 import { renderShareCardBlob } from './shareCard.js';
 import {
   shouldShowInstallPrompt,
+  shouldShowReminderOffer,
   shouldShowLocalDailyReminder,
+  buildHomeDailyStatus,
+  choosePostRoundAction,
 } from './retention.js';
 import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
 import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
@@ -240,6 +243,15 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
   const btnPauseReset = document.getElementById('btnPauseReset');
   const btnPauseHome = document.getElementById('btnPauseHome');
   const extractionModeInstruction = document.getElementById('extractionModeInstruction');
+  const btnSkipPractice = document.getElementById('btnSkipPractice');
+  const targetHudLabel = document.getElementById('targetHudLabel');
+  const homeDailyStatusRow = document.getElementById('homeDailyStatusRow');
+  const homeDailyStatusText = document.getElementById('homeDailyStatusText');
+  const homeDailyStatusStreak = document.getElementById('homeDailyStatusStreak');
+  const homeDailyBadgeHint = document.getElementById('homeDailyBadgeHint');
+  const reminderOfferCard = document.getElementById('reminderOfferCard');
+  const btnAcceptReminderOffer = document.getElementById('btnAcceptReminderOffer');
+  const btnDismissReminderOffer = document.getElementById('btnDismissReminderOffer');
   const btnCloseInfo = document.getElementById('btnCloseInfo');
 
   // --- Game State ---
@@ -270,6 +282,10 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     tapMode: false,
     dailyReminder: false,
     completedRoundsSession: 0,
+    isPracticeRound: false,
+    pendingAfterPractice: null,
+    nextRoundAction: 'play_again',
+    installPromptShownThisSession: false,
     memoryMode: false,
     largeNumbers: false,
     reducedMotion: false,
@@ -426,6 +442,25 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     }
     if (btnStartDailySweep) {
       btnStartDailySweep.hidden = state.isOfflineMode;
+    }
+
+    if (homeDailyStatusRow) {
+      homeDailyStatusRow.hidden = state.isOfflineMode;
+      if (!state.isOfflineMode) {
+        const playedAnyToday = Boolean(history && history[today] && Object.keys(history[today]).length > 0);
+        const totalGames = getCompletedRoundsCount();
+        const dailyStatus = buildHomeDailyStatus({
+          playedToday: playedAnyToday,
+          streak: activeStreak,
+          totalGames,
+        });
+        if (homeDailyStatusText) homeDailyStatusText.textContent = dailyStatus.statusText;
+        if (homeDailyStatusStreak) homeDailyStatusStreak.textContent = dailyStatus.streakText;
+        if (homeDailyBadgeHint) {
+          homeDailyBadgeHint.textContent = dailyStatus.badgeHint;
+          homeDailyBadgeHint.hidden = !dailyStatus.badgeHint;
+        }
+      }
     }
   }
 
@@ -1322,8 +1357,14 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
       return;
     }
 
-    // Check if all targetCount targets (12, 20, or 25) have been found!
+    // Check if all targetCount targets (12, 20, or 25 — or 5 in practice) have been found!
     if (state.currentStepIndex >= state.targetCount) {
+      if (state.isPracticeRound) {
+        spawnFloatingText(dropX, dropY, 'PRACTICE CLEAR!', activeTheme.accent);
+        updateHUD();
+        completePracticeRound();
+        return;
+      }
       spawnFloatingText(dropX, dropY, `#${node.value} CLEAR!`, activeTheme.accent);
       updateHUD();
       finishGame(true);
@@ -1760,6 +1801,15 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
   }
 
   function updateTimerDisplay() {
+    if (state.isPracticeRound) {
+      hudTimer.textContent = 'PRACTICE';
+      hudTimer.className = 'hud-value mono';
+      timerProgressBar.style.width = '100%';
+      timerProgressBar.style.background = 'var(--text-main)';
+      const timerCardEl = document.getElementById('timerHudCard');
+      if (timerCardEl) timerCardEl.classList.remove('timer-urgent-pulse');
+      return;
+    }
     const t = Math.max(0, state.timeRemaining);
     const mins = Math.floor(t / 60);
     const secs = (t % 60).toFixed(1).padStart(4, '0');
@@ -1839,7 +1889,137 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     }
   }
 
+  function hasCompletedPractice() {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.PRACTICE_DONE) === '1';
+    } catch {
+      return true;
+    }
+  }
+
+  function markPracticeDone() {
+    try {
+      localStorage.setItem(STORAGE_KEYS.PRACTICE_DONE, '1');
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function getCompletedRoundsCount() {
+    try {
+      return parseInt(localStorage.getItem('brainsweep_completed_rounds_v1') || '0', 10) || 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function startPracticeRound({ daily = false } = {}) {
+    state.isPracticeRound = true;
+    state.pendingAfterPractice = { daily: Boolean(daily) };
+    state.isDailyMode = false;
+    state.isDailyPractice = false;
+    state.serverRound = { roundId: '', token: '', verified: false };
+    state.totalDuration = 60;
+    state.timeRemaining = 60;
+    state.streak = 0;
+    state.maxStreak = 0;
+    state.mistakes = 0;
+    state.hintsUsed = 0;
+    state.hintPulseTimer = 0;
+    state.splits = [];
+    state.particles = [];
+    state.floatingTexts = [];
+    state.draggingNode = null;
+    state.quickFlick = chkQuickFlick ? chkQuickFlick.checked : true;
+    state.memoryMode = false;
+
+    extractedSlots.innerHTML = '';
+    if (ghostLayer) ghostLayer.innerHTML = '';
+    closeAllOverlayModals();
+    hideArenaOverlays();
+    document.body.classList.remove('results-active');
+    document.body.classList.add('playing-active');
+    if (btnSkipPractice) btnSkipPractice.hidden = false;
+    if (targetHudLabel) targetHudLabel.textContent = 'PRACTICE';
+
+    resizeCanvas();
+    const count = 5;
+    state.totalNumbers = count;
+    state.targetCount = count;
+    state.distractorCount = 0;
+    state.targetNumbers = [1, 2, 3, 4, 5];
+    state.distractorNumbers = [];
+    state.distractorSet = new Set();
+    state.currentStepIndex = 0;
+    state.nextTarget = 1;
+
+    const { radius, positions } = placeTilesNonOverlapping({
+      count,
+      width: canvasWidth,
+      height: canvasHeight,
+      maxRadius: 28,
+      minGap: 8,
+      edgeMargin: 16,
+      rng: Math.random,
+    });
+    state.nodes = [];
+    for (let i = 1; i <= count; i++) {
+      const pos = positions[i - 1];
+      const angle = i * 1.25;
+      const speed = 28 * (state.reducedMotion ? 0.6 : 1);
+      state.nodes.push({
+        value: i,
+        isTarget: true,
+        isDistractor: false,
+        x: pos.x,
+        y: pos.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius,
+        speed,
+        pattern: 'random',
+        preferredRing: 0.5,
+        orbitDir: 1,
+        zigTimer: 0,
+        zigPeriod: 1.2,
+        zigDirX: 1,
+        zigDirY: 1,
+        wavePhase: i,
+        waveFreq: 1.4,
+        waveDirX: 1,
+        wanderPhase: i,
+        wanderRate: 0.4,
+        trail: [],
+        errorFlash: 0,
+        extracted: false,
+      });
+    }
+
+    syncRoundInputInstruction();
+    trayStatusText.textContent = 'Practice · 5 tiles, no timer';
+    updateHUD();
+    updateTimerDisplay();
+    state.status = 'playing';
+    state.lastFrameTime = performance.now();
+    state.lastExtractTimestamp = state.lastFrameTime / 1000;
+  }
+
+  function completePracticeRound() {
+    const nextCfg = state.pendingAfterPractice || { daily: false };
+    state.isPracticeRound = false;
+    state.pendingAfterPractice = null;
+    markPracticeDone();
+    markTutorialSeen();
+    if (btnSkipPractice) btnSkipPractice.hidden = true;
+    if (targetHudLabel) targetHudLabel.textContent = 'NEXT TARGET';
+    startGame({ daily: nextCfg.daily, skipTutorial: true, skipPractice: true });
+    showArenaToast('Nice! Your 60s round begins now.', '#1c0a00');
+  }
+
   function prepareRoundBoard({ daily = false } = {}) {
+    state.isPracticeRound = false;
+    if (btnSkipPractice) btnSkipPractice.hidden = true;
+    if (targetHudLabel) targetHudLabel.textContent = 'NEXT TARGET';
     syncNetworkModeUI();
     state.isDailyMode = Boolean(daily) && !state.isOfflineMode;
     state.dailyDateKey = getLagosDateString();
@@ -2009,6 +2189,21 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     if (!state.embedLicensed) return;
     const isDaily = options && typeof options.daily === 'boolean' ? options.daily : state.isDailyMode;
     const skipTutorialCheck = Boolean(options && options.skipTutorial);
+    const skipPracticeCheck = Boolean(options && options.skipPractice);
+
+    // Part D: Offer untimed 5-tile practice round once for brand-new players (0 completed rounds)
+    if (
+      !skipPracticeCheck &&
+      !skipTutorialCheck &&
+      !state.isEmbedMode &&
+      !state.isOfflineMode &&
+      !hasCompletedPractice() &&
+      !hasSeenTutorial() &&
+      getCompletedRoundsCount() === 0
+    ) {
+      startPracticeRound({ daily: isDaily });
+      return;
+    }
 
     prepareRoundBoard({ daily: isDaily });
 
@@ -2398,6 +2593,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
       });
       btnInstallAppResult.hidden = !canShowInstall;
       if (canShowInstall) {
+        state.installPromptShownThisSession = true;
         try {
           localStorage.setItem('brainsweep_install_prompt_ts_v1', String(Date.now()));
         } catch {
@@ -2405,6 +2601,50 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
         }
         trackEvent('install_prompt_shown', { completed_rounds: totalCompletedStored });
       }
+    }
+
+    // Part D: One-time dismissible Daily Reminder offer after 2nd completed round (never stacks with install prompt)
+    if (reminderOfferCard) {
+      let alreadyOffered = false;
+      let lastInstallTs = 0;
+      try {
+        alreadyOffered = localStorage.getItem(STORAGE_KEYS.REMINDER_OFFERED) === '1';
+        lastInstallTs = parseInt(localStorage.getItem('brainsweep_install_prompt_ts_v1') || '0', 10) || 0;
+      } catch {
+        alreadyOffered = true;
+      }
+      const canOfferReminder = shouldShowReminderOffer({
+        completedRounds: totalCompletedStored,
+        reminderEnabled: state.dailyReminder,
+        alreadyOffered,
+        isEmbedMode: state.isEmbedMode,
+        installPromptShownThisSession: state.installPromptShownThisSession,
+        lastInstallPromptTs: lastInstallTs,
+        nowMs: Date.now(),
+      });
+      reminderOfferCard.hidden = !canOfferReminder;
+    }
+
+    // Part D: Choose smart primary next action button label & behavior
+    const todayKeyEnd = getLagosDateString();
+    const dailyHistoryEnd = loadDailyHistory();
+    const playedDailyTodayEnd = Boolean(
+      dailyHistoryEnd && dailyHistoryEnd[todayKeyEnd] && Object.keys(dailyHistoryEnd[todayKeyEnd]).length > 0
+    );
+    const nextAction = choosePostRoundAction({
+      difficulty: state.difficulty,
+      completedAll,
+      score: state.lastResultSummary ? state.lastResultSummary.score : 0,
+      previousBest: state.lastResultSummary ? state.lastResultSummary.previousBest || 0 : 0,
+      playedDailyToday: playedDailyTodayEnd,
+      isDailyMode: state.isDailyMode,
+      isOfflineMode: state.isOfflineMode,
+    });
+    state.nextRoundAction = nextAction.action;
+    if (btnPlayAgain) {
+      const span = btnPlayAgain.querySelector('span');
+      if (span) span.textContent = nextAction.label;
+      else btnPlayAgain.textContent = nextAction.label;
     }
 
     if (btnEmbedSponsorCta) {
@@ -2472,7 +2712,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     const dt = Math.min(0.033, Math.max(0.001, (now - state.lastFrameTime) / 1000));
     state.lastFrameTime = now;
 
-    if (state.status === 'playing') {
+    if (state.status === 'playing' && !state.isPracticeRound) {
       state.timeRemaining -= dt;
       if (state.timeRemaining <= 0) {
         state.timeRemaining = 0;
@@ -3538,8 +3778,53 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
 
   btnPlayAgain.addEventListener('click', () => {
     sound.init();
-    startGame({ daily: state.isDailyMode, skipTutorial: true });
+    if (state.nextRoundAction === 'try_medium') {
+      state.difficulty = 'medium';
+      savePersistedSettings();
+      syncSettingsUI();
+      startGame({ daily: false, skipTutorial: true, skipPractice: true });
+      return;
+    }
+    if (state.nextRoundAction === 'play_daily') {
+      startGame({ daily: true, skipTutorial: true, skipPractice: true });
+      return;
+    }
+    startGame({ daily: state.isDailyMode, skipTutorial: true, skipPractice: true });
   });
+
+  if (btnSkipPractice) {
+    btnSkipPractice.addEventListener('click', () => {
+      if (state.isPracticeRound) {
+        completePracticeRound();
+      }
+    });
+  }
+
+  if (btnAcceptReminderOffer) {
+    btnAcceptReminderOffer.addEventListener('click', () => {
+      state.dailyReminder = true;
+      savePersistedSettings();
+      syncSettingsUI();
+      try {
+        localStorage.setItem(STORAGE_KEYS.REMINDER_OFFERED, '1');
+      } catch {
+        // ignore
+      }
+      if (reminderOfferCard) reminderOfferCard.hidden = true;
+      showArenaToast('Daily reminder turned on!', '#1c0a00');
+    });
+  }
+
+  if (btnDismissReminderOffer) {
+    btnDismissReminderOffer.addEventListener('click', () => {
+      try {
+        localStorage.setItem(STORAGE_KEYS.REMINDER_OFFERED, '1');
+      } catch {
+        // ignore
+      }
+      if (reminderOfferCard) reminderOfferCard.hidden = true;
+    });
+  }
 
   btnChangeConfig.addEventListener('click', () => {
     navigateToScreen('home');

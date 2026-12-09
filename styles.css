@@ -517,6 +517,83 @@ body.playing-active .tray-hint {
   }
 }
 
+/* Part D: Home compact daily status row, practice skip button, and reminder offer card */
+.home-daily-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  font-family: var(--font-terminal);
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.home-daily-status-row[hidden] {
+  display: none !important;
+}
+
+.daily-status-text {
+  color: var(--text-main);
+}
+
+.daily-status-streak {
+  color: var(--accent-color);
+  font-weight: 700;
+}
+
+.daily-status-badge-hint {
+  width: 100%;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.practice-skip-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+.practice-skip-btn[hidden] {
+  display: none !important;
+}
+
+.reminder-offer-card {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reminder-offer-card[hidden] {
+  display: none !important;
+}
+
+.reminder-offer-text {
+  margin: 0;
+  font-family: var(--font-terminal);
+  font-size: 1rem;
+  color: var(--text-main);
+}
+
+.reminder-offer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.reminder-offer-btn {
+  flex: 1;
+  min-height: 44px;
+}
+
 /* Part C: End-screen comparison & leaderboard Found column */
 .results-comparison-wrap {
   margin-top: 6px;

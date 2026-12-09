@@ -17,6 +17,8 @@ export const STORAGE_KEYS = {
   IOS_INSTALL_DISMISSED: 'brainsweep_ios_install_dismissed_v1',
   ACHIEVEMENTS: 'brainsweep_achievements_v1',
   HOME_OPTIONS_OPEN: 'bsHomeOptionsOpen',
+  PRACTICE_DONE: 'brainsweep_practice_done_v1',
+  REMINDER_OFFERED: 'brainsweep_reminder_offered_v1',
 };
 
 function getStore(storage) {

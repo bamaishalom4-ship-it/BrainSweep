@@ -173,12 +173,13 @@
       <!-- Horizontally Centered Next Target HUD Dock Directly Above Arena -->
       <div class="center-target-dock" id="centerTargetDock">
         <div class="hud-card target-card" id="targetHudCard">
-          <span class="hud-label">NEXT TARGET</span>
+          <span class="hud-label" id="targetHudLabel">NEXT TARGET</span>
           <div class="hud-value-wrap">
             <span class="hud-value accent-cyan" id="hudNextTarget">#1</span>
             <span class="hud-sub" id="hudTotalTarget">(1/12)</span>
           </div>
         </div>
+        <button type="button" class="secondary-btn practice-skip-btn" id="btnSkipPractice" hidden>Skip practice</button>
       </div>
 
       <!-- Outer Extraction Ring / Drop Zone -->
@@ -371,6 +372,14 @@
             <span id="dailySweepBtnLabel">⚡ DAILY SWEEP #1</span>
             <small id="dailySweepStatusSub">Seeded Daily Board • 1 Scored Attempt</small>
           </button>
+
+          <!-- Part D: Compact Daily Status Row -->
+          <div class="home-daily-status-row" id="homeDailyStatusRow" aria-live="polite">
+            <span class="daily-status-text" id="homeDailyStatusText">Today's sweep: not played</span>
+            <span class="daily-status-sep" aria-hidden="true">·</span>
+            <span class="daily-status-streak" id="homeDailyStatusStreak">🔥 0</span>
+            <span class="daily-status-badge-hint" id="homeDailyBadgeHint">3 days to the next badge</span>
+          </div>
         </div>
 
         <!-- Collapsible Options Row (Home Tab Only) -->
@@ -989,6 +998,15 @@
           <button type="button" class="secondary-btn" id="btnInstallAppResult" hidden>
             INSTALL APP
           </button>
+
+          <!-- Part D: One-time dismissible Daily Reminder Offer (never stacks with install prompt) -->
+          <div class="reminder-offer-card" id="reminderOfferCard" hidden role="region" aria-label="Daily reminder offer">
+            <p class="reminder-offer-text">Want a daily reminder for today's Sweep?</p>
+            <div class="reminder-offer-actions">
+              <button type="button" class="primary-btn reminder-offer-btn" id="btnAcceptReminderOffer">Turn on</button>
+              <button type="button" class="secondary-btn reminder-offer-btn" id="btnDismissReminderOffer">Not now</button>
+            </div>
+          </div>
 
           <a
             href="#"
