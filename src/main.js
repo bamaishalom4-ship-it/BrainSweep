@@ -1060,6 +1060,21 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     );
   }
 
+  let comboBadgeHideTimer = 0;
+
+  function clearComboBadge() {
+    if (comboBadgeHideTimer) {
+      clearTimeout(comboBadgeHideTimer);
+      comboBadgeHideTimer = 0;
+    }
+    const comboEl = document.getElementById('arenaComboCounter');
+    if (comboEl) {
+      comboEl.hidden = true;
+      comboEl.textContent = '';
+      comboEl.style.animation = 'none';
+    }
+  }
+
   function completeNodeExtraction(node) {
     if (node.extracted) return;
     node.extracted = true;
@@ -1110,11 +1125,16 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
       if (state.streak >= 3) {
         const comboEl = document.getElementById('arenaComboCounter');
         if (comboEl) {
+          if (comboBadgeHideTimer) {
+            clearTimeout(comboBadgeHideTimer);
+            comboBadgeHideTimer = 0;
+          }
           comboEl.textContent = `${state.streak}x COMBO!`;
           comboEl.hidden = false;
           comboEl.style.animation = 'none';
           void comboEl.offsetWidth;
           comboEl.style.animation = '';
+          comboBadgeHideTimer = setTimeout(clearComboBadge, 950);
         }
       }
       if (navigator && typeof navigator.vibrate === 'function') {
@@ -1297,6 +1317,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     } else {
       state.mistakes += 1;
       state.streak = 0;
+      clearComboBadge();
       hitNode.errorFlash = 1.0;
       sound.playError();
 
@@ -1780,6 +1801,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     state.totalDuration = 60;
     state.timeRemaining = 60;
     state.streak = 0;
+    clearComboBadge();
     state.maxStreak = 0;
     state.mistakes = 0;
     state.hintsUsed = 0;
@@ -1891,6 +1913,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     state.totalDuration = durationSec;
     state.timeRemaining = durationSec;
     state.streak = 0;
+    clearComboBadge();
     state.maxStreak = 0;
     state.mistakes = 0;
     state.roundEventLog = [];
@@ -1958,6 +1981,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
   function pauseGameWithOverlay() {
     if (state.status !== 'playing') return;
     state.status = 'paused';
+    clearComboBadge();
     state.draggingNode = null;
     extractionFrame.classList.remove('dragging-active');
     if (tapToPlayOverlay) {
@@ -2146,6 +2170,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
 
   function finishGame(completedAll) {
     state.status = 'ended';
+    clearComboBadge();
     hideArenaOverlays();
     document.body.classList.remove('playing-active');
     document.body.classList.add('results-active');

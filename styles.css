@@ -4218,6 +4218,11 @@ body.reduced-motion .extraction-frame.decoy-shake {
   animation: bsComboPop 900ms ease-out forwards;
 }
 
+.arena-combo-badge[hidden] {
+  display: none !important;
+  animation: none !important;
+}
+
 @keyframes bsComboPop {
   0% { opacity: 0; transform: scale(0.75); }
   18% { opacity: 1; transform: scale(1.08); }

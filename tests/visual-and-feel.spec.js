@@ -75,4 +75,57 @@ test.describe('Plan 010: Clean skin, game feel effects, and desktop layout', () 
       }
     }
   });
+
+  test('3. Combo badge clears cleanly after round end and never leaks into a new round', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('brainsweep_tutorial_seen_v1', '1');
+      localStorage.setItem('brainsweep_practice_done_v1', '1');
+      localStorage.setItem(
+        'brainsweep_user',
+        JSON.stringify({ username: 'ComboTester', email: 'c@example.com', marketingOptIn: false })
+      );
+    });
+    await page.route('**/api/round/start', (route) =>
+      route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
+    );
+    await page.route('**/api/leaderboard*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ entries: [] }) })
+    );
+
+    await page.goto('/?input=tap');
+    await page.click('#btnStartGame');
+    await page.waitForFunction(() => window.__brainsweepInspect().status === 'playing');
+
+    // Extract 4 targets in a row to trigger the combo badge ("4x COMBO!")
+    const canvas = page.locator('#gameCanvas');
+    for (let step = 0; step < 4; step++) {
+      const expected = `${step + 1}/12`;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const nextText = (await page.locator('#hudNextTarget').textContent()) || '';
+        const targetVal = parseInt(nextText.replace('#', ''), 10);
+        const pt = await page.evaluate((val) => {
+          const node = window.__brainsweepInspect().nodes.find((n) => n.value === val);
+          return node ? { x: node.x, y: node.y } : null;
+        }, targetVal);
+        if (pt) await canvas.click({ position: pt, force: true });
+        if (((await page.locator('#hudExtracted').textContent()) || '') === expected) break;
+      }
+      await expect(page.locator('#hudExtracted')).toHaveText(expected);
+    }
+
+    await expect(page.locator('#arenaComboCounter')).toContainText('4x COMBO!');
+
+    // End the round and immediately start a new round -> combo badge must be hidden & empty
+    await page.evaluate(() => window.__brainsweepInspect().triggerTimeExpiredForTest());
+    await expect(page.locator('#resultsModal')).toHaveClass(/active/);
+    await expect(page.locator('#arenaComboCounter')).toBeHidden();
+    await expect(page.locator('#arenaComboCounter')).toHaveText('');
+
+    await page.click('#btnPlayAgain');
+    await expect(page.locator('body')).toHaveClass(/playing-active/);
+    await expect(page.locator('#arenaComboCounter')).toBeHidden();
+    await expect(page.locator('#arenaComboCounter')).toHaveText('');
+  });
 });
