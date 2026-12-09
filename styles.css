@@ -828,13 +828,13 @@ body.offline-mode .hud-card {
 }
 
 .extraction-frame.extraction-flash {
-  border-color: var(--accent-color);
-  background-color: color-mix(in srgb, var(--primary-text) 20%, transparent);
+  border-color: var(--feedback-success);
+  background-color: color-mix(in srgb, var(--feedback-success) 18%, transparent);
 }
 
 .extraction-frame.error-flash {
-  border-color: var(--accent-rose);
-  background-color: rgba(255, 30, 66, 0.12);
+  border-color: var(--feedback-error);
+  background-color: color-mix(in srgb, var(--feedback-error) 16%, transparent);
 }
 
 .extraction-ring-label {
@@ -3969,6 +3969,10 @@ body.embed-mode #gameCanvas {
   --font-display: var(--font-pixel);
   --font-body: var(--font-terminal);
   --scanlines: 1;
+  /* Part E: Semantic feedback colors (WCAG AA/AAA on #050200 black while keeping amber base) */
+  --feedback-success: #4ade80;
+  --feedback-error: #ff5c77;
+  --feedback-gold: #ffd166;
 }
 
 /* Clean brand-friendly skin (light default, dark via prefers-color-scheme) */
@@ -3985,6 +3989,10 @@ body.embed-mode #gameCanvas {
   --font-display: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --scanlines: 0;
+  /* Part E: Semantic feedback colors (WCAG AA on #ffffff light surface) */
+  --feedback-success: #15803d;
+  --feedback-error: #b91c1c;
+  --feedback-gold: #a16207;
 
   --bg-color: var(--bg) !important;
   --bg-deep: var(--bg) !important;
@@ -4045,7 +4053,73 @@ body.embed-mode #gameCanvas {
     --text-muted: #94a3b8;
     --border-color: #334155;
     --border-subtle: #334155;
+    --feedback-success: #4ade80;
+    --feedback-error: #fb7185;
+    --feedback-gold: #facc15;
   }
+}
+
+/* Part E: Collapsible Settings groups + pinned Done footer (always visible without scrolling) */
+#settingsModal .modal-card {
+  display: flex;
+  flex-direction: column;
+  max-height: min(86dvh, 660px);
+  overflow: hidden;
+}
+
+#settingsModal .settings-rows-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.settings-pinned-footer {
+  flex-shrink: 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-subtle);
+  margin-top: 8px;
+}
+
+.settings-group {
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg-panel) 90%, transparent);
+}
+
+.settings-group-toggle {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: transparent;
+  color: var(--accent-color);
+  border: none;
+  font-family: var(--font-pixel);
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.settings-group-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 8px 8px;
+}
+
+.settings-group-panel[hidden] {
+  display: none !important;
+}
+
+.stat-val.is-new-best {
+  color: var(--feedback-gold) !important;
+}
+
+body.reduced-motion .extraction-frame.decoy-shake {
+  animation: none !important;
 }
 
 :root[data-skin="clean"] .crt-scanlines {

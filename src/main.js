@@ -1112,6 +1112,15 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
   }
 
   // --- Particle & Floating Text Effects ---
+  function getSemanticFeedbackColor(varName, fallback) {
+    try {
+      const val = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+      return val || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
   function spawnExtractParticles(x, y, color) {
     if (state.reducedMotion) return;
     for (let i = 0; i < 14; i++) {
@@ -1253,7 +1262,8 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     state.maxStreak = Math.max(state.maxStreak || 0, state.streak);
     sound.playExtract(state.streak, state.isOfflineMode ? 30 : state.targetCount);
     const activeTheme = getActiveThemeColors();
-    spawnExtractParticles(dropX, dropY, activeTheme.primary);
+    const successColor = getSemanticFeedbackColor('--feedback-success', activeTheme.primary);
+    spawnExtractParticles(dropX, dropY, successColor);
 
     // Plan 010 Step 3: Game feel (DOM pixel burst, combo counter at 3+, tiny haptic — all disabled in Reduced Motion)
     if (!state.reducedMotion) {
@@ -1719,9 +1729,10 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
         ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
 
         if (n.errorFlash > 0) {
+          const errColor = getSemanticFeedbackColor('--feedback-error', '#ff5c77');
           ctx.fillStyle = '#4c0514';
-          ctx.strokeStyle = '#ff4d6d';
-          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = errColor;
+          ctx.lineWidth = 2.4;
         } else if (isDragging) {
           ctx.fillStyle = t.primary;
           ctx.strokeStyle = t.accent;
@@ -2439,6 +2450,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
 
       const resExtractedEl = document.getElementById('resExtracted');
       if (resExtractedEl) {
+        resExtractedEl.classList.toggle('is-new-best', Boolean(isNewPersonalBest));
         if (!state.reducedMotion && headlineScore > 0) {
           let frame = 0;
           const totalFrames = 12;
@@ -3034,6 +3046,57 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
       // ignore storage errors
     }
   }
+
+  // Part E: Collapsible Settings Groups (Play, Comfort, Reminders) with persisted open/closed state
+  function initSettingsGroupsAccordion() {
+    const defaultOpen = { play: true, comfort: true, reminders: true };
+    let groupState = { ...defaultOpen };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS_GROUPS) || 'null');
+      if (saved && typeof saved === 'object') {
+        groupState = {
+          play: typeof saved.play === 'boolean' ? saved.play : true,
+          comfort: typeof saved.comfort === 'boolean' ? saved.comfort : true,
+          reminders: typeof saved.reminders === 'boolean' ? saved.reminders : true,
+        };
+      }
+    } catch {
+      groupState = { ...defaultOpen };
+    }
+
+    const persistGroups = () => {
+      try {
+        localStorage.setItem(STORAGE_KEYS.SETTINGS_GROUPS, JSON.stringify(groupState));
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    const groups = document.querySelectorAll('#settingsModal .settings-group[data-settings-group]');
+    groups.forEach((groupEl) => {
+      const key = groupEl.getAttribute('data-settings-group');
+      const toggleBtn = groupEl.querySelector('.settings-group-toggle');
+      const panel = groupEl.querySelector('.settings-group-panel');
+      const chev = groupEl.querySelector('.settings-group-chevron');
+      if (!key || !toggleBtn || !panel) return;
+
+      const apply = () => {
+        const isOpen = Boolean(groupState[key]);
+        toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        panel.hidden = !isOpen;
+        if (chev) chev.textContent = isOpen ? '▾' : '▸';
+      };
+
+      apply();
+      toggleBtn.addEventListener('click', () => {
+        groupState[key] = !groupState[key];
+        apply();
+        persistGroups();
+      });
+    });
+  }
+
+  initSettingsGroupsAccordion();
 
   function syncSettingsUI() {
     // 1. Sync Sound UI
