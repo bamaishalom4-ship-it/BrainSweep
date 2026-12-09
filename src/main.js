@@ -2155,9 +2155,20 @@ import {
           .then((r) => (r.ok ? r.json() : null))
           .then((data) => {
             if (data && data.reward && data.reward.label && data.reward.token) {
-              if (typeof window.__brainsweepOnReward === 'function') {
-                window.__brainsweepOnReward(data.reward);
+              const card = document.getElementById('embedRewardCard');
+              const labelEl = document.getElementById('embedRewardLabel');
+              if (card && labelEl) {
+                labelEl.textContent = data.reward.code
+                  ? `${data.reward.label} — Code: ${data.reward.code}`
+                  : data.reward.label;
+                card.hidden = false;
               }
+              trackEvent('reward_claimed', { difficulty: state.difficulty });
+              postEmbedEvent('reward', {
+                id: data.reward.id || '',
+                label: data.reward.label,
+                token: data.reward.token,
+              });
             }
           })
           .catch(() => {
@@ -2187,6 +2198,10 @@ import {
 
     if (btnEmbedSponsorCta) {
       btnEmbedSponsorCta.hidden = !(state.ctaUrl && state.ctaText);
+    }
+    const embedRewardCardEl = document.getElementById('embedRewardCard');
+    if (embedRewardCardEl) {
+      embedRewardCardEl.hidden = true;
     }
 
     const splitContainer = document.getElementById('splitBarsContainer');

@@ -1,9 +1,76 @@
 import { getSql } from '../_db.js';
+import { getPlanEntitlement } from '../_licensing.js';
 import {
   verifyRoundToken,
   validateRoundFinish,
   hashIdentifier,
+  getLagosDateKeyServer,
 } from '../_rounds.js';
+import { matchesRewardRule, signRewardToken } from '../_rewards.js';
+
+async function evaluatePublisherReward(sql, round, storedScore, streakDays) {
+  if (!round.publisher_id) return null;
+
+  const pubs = await sql`
+    select id, plan, status from publishers where id = ${round.publisher_id} limit 1
+  `;
+  if (pubs.length === 0 || pubs[0].status !== 'active') return null;
+
+  const ent = getPlanEntitlement(pubs[0].plan);
+  if (!ent.features.rewards) return null;
+
+  const rules = await sql`
+    select id, kind, threshold, difficulty, label, payload, show_code_in_game, once_per_player_per_day
+    from reward_rules
+    where publisher_id = ${round.publisher_id} and active = true
+    order by created_at asc
+  `;
+
+  const matched = rules.find((rule) =>
+    matchesRewardRule(rule, {
+      score: storedScore,
+      difficulty: round.difficulty,
+      isDaily: round.is_daily,
+      streakDays,
+    })
+  );
+  if (!matched) return null;
+
+  const day = getLagosDateKeyServer();
+  const inserted = await sql`
+    insert into reward_grants (publisher_id, player_id, rule_id, round_id, day)
+    values (${round.publisher_id}, ${round.player_id}, ${matched.id}, ${round.round_id}, ${day})
+    on conflict (publisher_id, player_id, rule_id, day) do nothing
+    returning id
+  `;
+
+  if (inserted.length === 0) return null;
+
+  const rewardSecret =
+    process.env.REWARD_SIGNING_SECRET || process.env.ENTITLEMENT_SIGNING_SECRET;
+  if (!rewardSecret) return null;
+
+  const grantId = inserted[0].id;
+  const token = signRewardToken(
+    {
+      grantId,
+      publisherId: round.publisher_id,
+      ruleId: matched.id,
+      exp: Date.now() + 24 * 60 * 60 * 1000,
+    },
+    rewardSecret
+  );
+
+  const rewardOut = {
+    id: grantId,
+    label: matched.label,
+    token,
+  };
+  if (matched.show_code_in_game && matched.payload && matched.payload.code) {
+    rewardOut.code = String(matched.payload.code);
+  }
+  return rewardOut;
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -115,12 +182,25 @@ export default async function handler(req, res) {
       }
     }
 
-    res.status(200).json({
+    const streakDays = Math.max(0, parseInt(body.streakDays, 10) || 0);
+    let reward = null;
+    try {
+      reward = await evaluatePublisherReward(sql, round, storedScore, streakDays);
+    } catch {
+      reward = null;
+    }
+
+    const responsePayload = {
       status: 'ok',
       accepted: true,
       score: storedScore,
       timeMs: storedTimeMs,
-    });
+    };
+    if (reward) {
+      responsePayload.reward = reward;
+    }
+
+    res.status(200).json(responsePayload);
   } catch {
     res.status(500).json({ error: 'server_error' });
   }

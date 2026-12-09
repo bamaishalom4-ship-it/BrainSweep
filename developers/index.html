@@ -678,31 +678,62 @@ window.BrainSweep.close();</pre>
           <tbody>
             <tr>
               <td><span class="param-code">ready | start | end | cta_click</span></td>
-              <td>Widget â†’ Host</td>
+              <td>Widget &rarr; Host</td>
               <td>Core lifecycle events emitted with sanitized payloads (no PII).</td>
             </tr>
             <tr>
               <td><span class="param-code">resize</span></td>
-              <td>Widget â†’ Host</td>
+              <td>Widget &rarr; Host</td>
               <td>Emitted when <code>autoresize=1</code> is set: <code>{ height }</code> in CSS pixels.</td>
             </tr>
             <tr>
               <td><span class="param-code">ack | state</span></td>
-              <td>Widget â†’ Host</td>
+              <td>Widget &rarr; Host</td>
               <td>Command acknowledgements (<code>{ type, ok }</code>) and <code>get_state</code> replies (<code>{ status, difficulty, theme, isDaily }</code>).</td>
             </tr>
             <tr>
               <td><span class="param-code">pause | resume | start | start_daily</span></td>
-              <td>Host â†’ Widget</td>
+              <td>Host &rarr; Widget</td>
               <td>Control round lifecycle via <code>BrainSweep.send(type)</code> or <code>postMessage({ source: 'brainsweep-host', type })</code>.</td>
             </tr>
             <tr>
               <td><span class="param-code">set_theme | set_difficulty | get_state</span></td>
-              <td>Host â†’ Widget</td>
+              <td>Host &rarr; Widget</td>
               <td>Dynamically switch validated theme/difficulty or query current embed state.</td>
+            </tr>
+            <tr>
+              <td><span class="param-code">reward</span></td>
+              <td>Widget &rarr; Host</td>
+              <td>Emitted on Pro/Business plans when a player unlocks a reward rule: <code>{ id, label, token }</code>. Verify server-side via <code>GET /api/reward/verify?token=...</code> with <code>Authorization: Bearer sk_live_...</code>.</td>
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <h2 style="margin-top: 10px;">6. SIGNED REWARDS VERIFICATION (JS + NODE)</h2>
+      <div class="docs-scroll-wrap">
+        <div class="docs-grid">
+          <div class="doc-card">
+            <h3>BROWSER (SHOW COUPON AFTER SERVER VERIFY)</h3>
+            <pre class="code-output" style="font-size: 0.78rem;">window.BrainSweep.on('reward', async ({ label, token }) =&gt; {
+  const res = await fetch('/my-backend/claim', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  const data = await res.json();
+  if (data.valid) alert(`${label}: ${data.payload.code}`);
+});</pre>
+          </div>
+          <div class="doc-card">
+            <h3>NODE SERVER (VERIFY REWARD TOKEN)</h3>
+            <pre class="code-output" style="font-size: 0.78rem;">const verifyRes = await fetch(
+  `https://brainsweep-tau.vercel.app/api/reward/verify?token=${encodeURIComponent(token)}`,
+  { headers: { Authorization: `Bearer ${process.env.BRAINSWEEP_SECRET_KEY}` } }
+);
+const { valid, label, payload } = await verifyRes.json();</pre>
+          </div>
+        </div>
       </div>
 
       <nav class="doc-nav" aria-label="Legal &amp; Compliance Documents">

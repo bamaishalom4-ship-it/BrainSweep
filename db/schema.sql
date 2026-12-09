@@ -89,3 +89,41 @@ create table if not exists dashboard_tokens (
   label text not null default 'default',
   created_at timestamptz not null default now()
 );
+
+-- Plan 007 Step 1: Publisher reward rules, grants, and secret verify API keys
+
+create table if not exists publisher_api_secrets (
+  secret_hash text primary key,
+  publisher_id uuid not null references publishers(id) on delete cascade,
+  label text not null default 'default',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists reward_rules (
+  id uuid primary key default gen_random_uuid(),
+  publisher_id uuid not null references publishers(id) on delete cascade,
+  kind text not null check (kind in ('score_at_least', 'complete_daily', 'streak_days')),
+  threshold int not null default 1,
+  difficulty text null check (difficulty in ('easy', 'medium', 'hard')),
+  label text not null,
+  payload jsonb not null default '{}'::jsonb,
+  show_code_in_game boolean not null default false,
+  once_per_player_per_day boolean not null default true,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_reward_rules_pub on reward_rules (publisher_id, active);
+
+create table if not exists reward_grants (
+  id uuid primary key default gen_random_uuid(),
+  publisher_id uuid not null references publishers(id) on delete cascade,
+  player_id text not null,
+  rule_id uuid not null references reward_rules(id) on delete cascade,
+  round_id text not null,
+  day date not null,
+  granted_at timestamptz not null default now()
+);
+
+create unique index if not exists idx_reward_grants_daily_unique
+  on reward_grants (publisher_id, player_id, rule_id, day);
