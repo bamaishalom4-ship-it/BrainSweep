@@ -127,3 +127,28 @@ create table if not exists reward_grants (
 
 create unique index if not exists idx_reward_grants_daily_unique
   on reward_grants (publisher_id, player_id, rule_id, day);
+
+-- Plan 008 Step 1: Billing subscriptions and idempotent Paystack webhook ledger
+
+create table if not exists subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  publisher_id uuid not null references publishers(id) on delete cascade,
+  provider text not null default 'paystack' check (provider in ('paystack')),
+  provider_customer_code text null,
+  provider_subscription_code text null,
+  provider_reference text unique null,
+  plan text not null check (plan in ('free', 'pro', 'business')),
+  billing_interval text not null default 'monthly' check (billing_interval in ('monthly', 'annual')),
+  status text not null default 'pending' check (status in ('pending', 'active', 'past_due', 'canceled')),
+  grace_until timestamptz null,
+  current_period_end timestamptz null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists billing_events (
+  provider_event_id text primary key,
+  provider text not null default 'paystack',
+  event_type text not null,
+  processed_at timestamptz not null default now()
+);

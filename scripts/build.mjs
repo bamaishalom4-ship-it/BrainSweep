@@ -76,7 +76,7 @@ async function build() {
     copyRecursive(path.join(rootDir, f), path.join(distDir, f));
   }
 
-  const staticDirs = ['fonts', 'developers', 'dashboard', 'privacy-policy', 'terms-of-service', 'dpa'];
+  const staticDirs = ['fonts', 'developers', 'dashboard', 'get-started', 'privacy-policy', 'terms-of-service', 'dpa'];
   for (const d of staticDirs) {
     copyRecursive(path.join(rootDir, d), path.join(distDir, d));
   }
