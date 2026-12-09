@@ -4,16 +4,20 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check game.js && node --check analytics.js && node --check config.js && node --check sw.js",
+    "check": "node --check game.js && node --check analytics.js && node --check config.js && node --check sw.js && node --check widget.js",
     "lint": "eslint .",
+    "build": "node scripts/build.mjs",
     "test": "playwright test",
+    "test:unit": "vitest run",
     "serve": "serve . -l 4173"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
     "@playwright/test": "^1.51.1",
+    "esbuild": "^0.28.2",
     "eslint": "^9.22.0",
     "globals": "^16.0.0",
-    "serve": "^14.2.4"
+    "serve": "^14.2.4",
+    "vitest": "^5.1.2"
   }
 }
