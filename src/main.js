@@ -228,6 +228,16 @@ import {
   const btnMenu = document.getElementById('btnMenu');
   const btnReset = document.getElementById('btnReset');
   const btnInfo = document.getElementById('btnInfo');
+  const btnPauseRound = document.getElementById('btnPauseRound');
+  const pauseMenuOverlay = document.getElementById('pauseMenuOverlay');
+  const pauseTimerReadout = document.getElementById('pauseTimerReadout');
+  const btnPauseResume = document.getElementById('btnPauseResume');
+  const btnPauseLocate = document.getElementById('btnPauseLocate');
+  const btnPauseSound = document.getElementById('btnPauseSound');
+  const btnPauseInfo = document.getElementById('btnPauseInfo');
+  const btnPauseReset = document.getElementById('btnPauseReset');
+  const btnPauseHome = document.getElementById('btnPauseHome');
+  const extractionModeInstruction = document.getElementById('extractionModeInstruction');
   const btnCloseInfo = document.getElementById('btnCloseInfo');
 
   // --- Game State ---
@@ -1166,13 +1176,19 @@ import {
 
   // --- Helper: Dynamic Tray Hint (Phase 6.1) ---
   function formatUpcomingQueueText() {
-    if (state.isOfflineMode) {
-      return `Find #${state.nextTarget} — skip the decoys (−2.0s)!`;
-    }
     if (state.memoryMode) {
-      return `Memory Mode: Target ${state.currentStepIndex + 1} of ${state.targetCount}`;
+      return 'Skip the decoys';
     }
-    return `Find #${state.nextTarget} — skip the decoys!`;
+    return 'Skip the decoys';
+  }
+
+  function syncRoundInputInstruction() {
+    document.body.classList.toggle('input-tap-mode', Boolean(state.tapMode));
+    if (extractionModeInstruction) {
+      extractionModeInstruction.textContent = state.tapMode
+        ? 'TAP IN ORDER'
+        : 'FLICK TO THE DROP ZONE';
+    }
   }
 
   // --- Extraction Logic ---
@@ -1768,6 +1784,40 @@ import {
   function hideArenaOverlays() {
     if (tapToPlayOverlay) tapToPlayOverlay.hidden = true;
     if (tutorialOverlay) tutorialOverlay.hidden = true;
+    if (pauseMenuOverlay) pauseMenuOverlay.hidden = true;
+  }
+
+  function syncPauseSoundLabel() {
+    if (btnPauseSound) {
+      btnPauseSound.textContent = sound.enabled ? 'Sound: ON' : 'Sound: OFF';
+    }
+  }
+
+  function openPauseMenu() {
+    if (state.status !== 'playing') return;
+    state.status = 'paused';
+    state.draggingNode = null;
+    extractionFrame.classList.remove('dragging-active');
+    if (pauseTimerReadout && hudTimer) {
+      pauseTimerReadout.textContent = hudTimer.textContent;
+    }
+    syncPauseSoundLabel();
+    if (btnPauseHome) {
+      btnPauseHome.hidden = Boolean(state.isEmbed);
+    }
+    if (pauseMenuOverlay) {
+      pauseMenuOverlay.hidden = false;
+    }
+  }
+
+  function closePauseMenu({ resume = false } = {}) {
+    if (pauseMenuOverlay) {
+      pauseMenuOverlay.hidden = true;
+    }
+    if (resume && state.status === 'paused') {
+      state.status = 'playing';
+      state.lastFrameTime = performance.now();
+    }
   }
 
   function hasSeenTutorial() {
@@ -1819,6 +1869,7 @@ import {
 
     resizeCanvas();
     createNodes();
+    syncRoundInputInstruction();
     trayStatusText.textContent = formatUpcomingQueueText();
     updateHUD();
     updateTimerDisplay();
@@ -1843,8 +1894,10 @@ import {
       }
       if (tapOverlaySub) {
         tapOverlaySub.textContent = state.isOfflineMode
-          ? 'Offline endless mode! Spot #1, #2, #3... and flick targets out. Skip decoys (−2.0s).'
-          : `Spot the NEXT TARGET (#${state.nextTarget}), skip the decoys, and flick targets out before 60s runs out!`;
+          ? 'Offline endless mode! Spot #1, #2, #3... Skip decoys (−2.0s).'
+          : state.tapMode
+            ? `Tap the NEXT TARGET (#${state.nextTarget}) in order, and skip the decoys!`
+            : `Spot the NEXT TARGET (#${state.nextTarget}), skip the decoys, and flick targets out before 60s runs out!`;
       }
       if (btnTapToPlayAction) {
         btnTapToPlayAction.textContent = 'TAP TO PLAY';
@@ -2688,6 +2741,8 @@ import {
     if (btnSound) {
       btnSound.style.opacity = sound.enabled ? '1' : '0.45';
     }
+    syncPauseSoundLabel();
+    syncRoundInputInstruction();
     if (settingSoundValue) {
       settingSoundValue.textContent = sound.enabled ? 'ON' : 'OFF';
       settingSoundValue.classList.toggle('off', !sound.enabled);
@@ -3485,6 +3540,57 @@ import {
     syncSettingsUI();
   });
 
+  if (btnPauseRound) {
+    btnPauseRound.addEventListener('click', () => {
+      if (state.status === 'playing') {
+        openPauseMenu();
+      } else if (state.status === 'paused' && pauseMenuOverlay && !pauseMenuOverlay.hidden) {
+        closePauseMenu({ resume: true });
+      }
+    });
+  }
+
+  if (btnPauseResume) {
+    btnPauseResume.addEventListener('click', () => {
+      closePauseMenu({ resume: true });
+    });
+  }
+
+  if (btnPauseLocate) {
+    btnPauseLocate.addEventListener('click', () => {
+      closePauseMenu({ resume: true });
+      btnHint.click();
+    });
+  }
+
+  if (btnPauseSound) {
+    btnPauseSound.addEventListener('click', () => {
+      btnSound.click();
+    });
+  }
+
+  if (btnPauseInfo) {
+    btnPauseInfo.addEventListener('click', () => {
+      if (pauseMenuOverlay) pauseMenuOverlay.hidden = true;
+      prevStatusBeforeInfo = 'playing';
+      setModalOpen(infoModal, true);
+    });
+  }
+
+  if (btnPauseReset) {
+    btnPauseReset.addEventListener('click', () => {
+      closePauseMenu({ resume: false });
+      btnReset.click();
+    });
+  }
+
+  if (btnPauseHome) {
+    btnPauseHome.addEventListener('click', () => {
+      closePauseMenu({ resume: false });
+      navigateToScreen('home');
+    });
+  }
+
   window.addEventListener('keydown', (e) => {
     const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') {
@@ -3496,6 +3602,10 @@ import {
 
     if (e.key === 'h' || e.key === 'H') {
       btnHint.click();
+    } else if (e.key === 'p' || e.key === 'P') {
+      if (btnPauseRound && (state.status === 'playing' || state.status === 'paused')) {
+        btnPauseRound.click();
+      }
     } else if (e.key === 'm' || e.key === 'M') {
       btnSound.click();
     } else if (e.key === 'r' || e.key === 'R') {
@@ -3521,8 +3631,10 @@ import {
         btnCloseAchievements.click();
       } else if (infoModal.classList.contains('active')) {
         btnCloseInfo.click();
+      } else if (pauseMenuOverlay && !pauseMenuOverlay.hidden) {
+        closePauseMenu({ resume: true });
       } else if (state.status === 'playing' || state.status === 'paused') {
-        btnMenu.click();
+        openPauseMenu();
       }
     }
   });

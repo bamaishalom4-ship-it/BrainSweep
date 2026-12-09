@@ -365,6 +365,158 @@ html, body {
   transition: width 0.1s linear;
 }
 
+.round-pause-btn {
+  display: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+
+/* Part A: Compact single-row thin HUD bar during active gameplay */
+body.playing-active .top-bar {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  gap: 6px;
+}
+
+body.playing-active .top-bar .brand,
+body.playing-active .top-bar .top-actions {
+  display: none !important;
+}
+
+body.playing-active .top-bar .hud-bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  gap: 6px;
+}
+
+body.playing-active .top-bar .hud-card,
+body.playing-active .top-bar .timer-card {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px 6px;
+}
+
+body.playing-active .top-bar .hud-label {
+  font-size: 9px;
+  margin-bottom: 2px;
+}
+
+body.playing-active .top-bar .hud-value {
+  font-size: clamp(0.62rem, 2.4vw, 0.84rem);
+}
+
+body.playing-active .top-bar .hud-sub {
+  font-size: 0.78rem;
+}
+
+body.playing-active .round-pause-btn {
+  display: inline-flex;
+}
+
+body.playing-active .target-card {
+  padding: 6px 16px;
+  min-width: 0;
+}
+
+body.playing-active .target-card .hud-value {
+  font-size: clamp(1.5rem, 6vw, 2.2rem);
+  line-height: 1.05;
+}
+
+body.input-tap-mode .extraction-ring-label.left-label,
+body.input-tap-mode .extraction-ring-label.right-label,
+body.input-tap-mode .extraction-ring-label.bottom-label {
+  display: none;
+}
+
+body.playing-active .extracted-tray {
+  min-height: 0;
+  padding: 4px 10px;
+}
+
+body.playing-active .tray-header {
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+body.playing-active .tray-hint {
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  font-size: 0.85rem;
+}
+
+/* Pause menu overlay inside arena */
+.pause-menu-inner {
+  width: min(300px, 100%);
+  gap: 8px;
+}
+
+.pause-timer-readout {
+  font-family: var(--font-pixel);
+  font-size: 0.9rem;
+  color: var(--accent-color);
+  margin: 0;
+}
+
+.pause-resume-btn,
+.pause-home-btn,
+.pause-action-btn {
+  min-height: 44px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pause-action-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+@media (max-width: 480px), (max-height: 520px) {
+  :root[data-embed="true"] body.playing-active .top-bar,
+  body.embed-mode.playing-active .top-bar {
+    padding: 3px 5px;
+    gap: 4px;
+  }
+
+  :root[data-embed="true"] body.playing-active .top-bar .hud-bar,
+  body.embed-mode.playing-active .top-bar .hud-bar {
+    gap: 4px;
+  }
+
+  :root[data-embed="true"] body.playing-active .top-bar .hud-value,
+  body.embed-mode.playing-active .top-bar .hud-value {
+    font-size: 0.56rem;
+  }
+
+  :root[data-embed="true"] body.playing-active .top-bar .hud-sub,
+  body.embed-mode.playing-active .top-bar .hud-sub {
+    display: none;
+  }
+
+  :root[data-embed="true"] body.playing-active .target-card .hud-value,
+  body.embed-mode.playing-active .target-card .hud-value {
+    font-size: 1.25rem;
+  }
+
+  :root[data-embed="true"] .pause-menu-inner,
+  body.embed-mode .pause-menu-inner {
+    padding: 8px;
+    gap: 6px;
+  }
+}
+
 /* Top Actions */
 .top-actions {
   display: flex;

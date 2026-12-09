@@ -110,6 +110,13 @@
         </div>
       </div>
 
+      <button type="button" class="icon-btn icon-only round-pause-btn" id="btnPauseRound" title="Pause Round (P)" aria-label="Pause Round">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+          <rect x="6" y="5" width="4" height="14" />
+          <rect x="14" y="5" width="4" height="14" />
+        </svg>
+      </button>
+
       <div class="top-actions">
         <button type="button" class="icon-btn has-label" id="btnHint" title="Locate Next Number (H)">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -177,7 +184,7 @@
       <!-- Outer Extraction Ring / Drop Zone -->
       <div class="extraction-frame" id="extractionFrame">
         <div class="extraction-ring-label top-label">
-          <span>↑ FLICK NUMBERS OUT IN ORDER ↑</span>
+          <span id="extractionModeInstruction">FLICK TO THE DROP ZONE</span>
         </div>
         <div class="extraction-ring-label bottom-label">
           <span>↓ DROP ZONE ↓</span>
@@ -231,6 +238,22 @@
             </div>
           </div>
 
+          <!-- In-Round Pause Menu Overlay (Part A) -->
+          <div class="arena-overlay-card" id="pauseMenuOverlay" role="dialog" aria-modal="true" aria-label="Pause Menu" hidden>
+            <div class="arena-overlay-inner pause-menu-inner">
+              <span class="badge-pill">PAUSED</span>
+              <p class="pause-timer-readout" id="pauseTimerReadout">01:00.0</p>
+              <button type="button" class="primary-btn pause-resume-btn" id="btnPauseResume">RESUME</button>
+              <div class="pause-action-grid">
+                <button type="button" class="secondary-btn pause-action-btn" id="btnPauseLocate">Locate</button>
+                <button type="button" class="secondary-btn pause-action-btn" id="btnPauseSound">Sound: ON</button>
+                <button type="button" class="secondary-btn pause-action-btn" id="btnPauseInfo">How to play</button>
+                <button type="button" class="secondary-btn pause-action-btn" id="btnPauseReset">Reset</button>
+              </div>
+              <button type="button" class="secondary-btn pause-home-btn" id="btnPauseHome">Home</button>
+            </div>
+          </div>
+
           <!-- Unlicensed Embed Domain Notice (Phase 4) -->
           <div class="arena-overlay-card" id="unlicensedEmbedOverlay" hidden>
             <div class="arena-overlay-inner">
@@ -246,8 +269,7 @@
       <!-- Collected Numbers Tray at bottom -->
       <section class="extracted-tray" aria-label="Extracted Numbers Sequence">
         <div class="tray-header">
-          <span class="tray-title">EXTRACTED SEQUENCE</span>
-          <span class="tray-hint" id="trayStatusText">Find #1 — skip the decoys!</span>
+          <span class="tray-hint" id="trayStatusText">Skip the decoys</span>
         </div>
         <div class="tray-slots" id="extractedSlots"></div>
       </section>
