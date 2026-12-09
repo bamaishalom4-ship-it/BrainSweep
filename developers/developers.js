@@ -1,6 +1,7 @@
 (() => {
   const selEmbedMethod = document.getElementById('selEmbedMethod');
   const selWidgetMode = document.getElementById('selWidgetMode');
+  const inpPubKey = document.getElementById('inpPubKey');
   const inpDomain = document.getElementById('inpDomain');
   const selDifficulty = document.getElementById('selDifficulty');
   const selTheme = document.getElementById('selTheme');
@@ -76,7 +77,10 @@
   function updateSnippetAndPreview(reloadIframe = true) {
     const { query, domain } = buildQueryString();
     const baseOrigin = getBaseOrigin();
-    const publicUrl = `${baseOrigin}/?${query}`;
+    const pubKey = inpPubKey ? (inpPubKey.value || '').trim() : '';
+    const publicUrl = pubKey
+      ? `${baseOrigin}/embed?pub=${encodeURIComponent(pubKey)}&${query}`
+      : `${baseOrigin}/?${query}`;
     const widthVal = selWidth.value || '100%';
     const method = selEmbedMethod ? selEmbedMethod.value : 'script';
     const widgetMode = selWidgetMode ? selWidgetMode.value : 'inline';
@@ -87,12 +91,15 @@
       const attrs = [
         'async',
         `src="${escapeAttr(widgetSrc)}"`,
+      ];
+      if (pubKey) attrs.push(`data-pub="${escapeAttr(pubKey)}"`);
+      attrs.push(
         `data-mode="${escapeAttr(widgetMode)}"`,
         `data-difficulty="${escapeAttr(selDifficulty.value || 'easy')}"`,
         `data-theme="${escapeAttr(selTheme.value || 'amber')}"`,
         `data-pattern="${escapeAttr(selPattern.value || 'spiral')}"`,
-        'data-consent="1"',
-      ];
+        'data-consent="1"'
+      );
       if (chkDaily && chkDaily.checked) attrs.push('data-daily="1"');
       if (widgetMode === 'launcher') attrs.push('data-label="Play"');
       const sponsorText = (inpSponsorText.value || '').trim().slice(0, 40);
@@ -139,6 +146,7 @@
   [
     selEmbedMethod,
     selWidgetMode,
+    inpPubKey,
     inpDomain,
     selDifficulty,
     selTheme,

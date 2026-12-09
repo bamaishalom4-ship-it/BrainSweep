@@ -401,6 +401,12 @@
         </div>
 
         <div class="field-group">
+          <label for="inpPubKey">PUBLISHER KEY (OPTIONAL — REQUIRED FOR PRO / BUSINESS)</label>
+          <input type="text" id="inpPubKey" maxlength="50" placeholder="e.g. pk_live_..." />
+          <span class="field-hint">When provided, routes embeds through <code>/embed?pub=...</code> with server-enforced framing and plan entitlements.</span>
+        </div>
+
+        <div class="field-group">
           <label for="inpDomain">PUBLISHER CUSTOM DOMAIN (FOR ATTRIBUTION)</label>
           <input type="text" id="inpDomain" placeholder="e.g. puzzles.dailynews.com" value="publisher.example.com" />
           <span class="field-hint">Identifies your domain for embed session attribution and optional allow-list licensing.</span>

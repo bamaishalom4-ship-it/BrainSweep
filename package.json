@@ -19,5 +19,8 @@
     "globals": "^16.0.0",
     "serve": "^14.2.4",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
   }
 }

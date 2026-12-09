@@ -1,5 +1,88 @@
 import { sanitizePlainText, sanitizeHttpsUrl } from './util/sanitize.js';
 
+const FREE_ENTITLEMENT = {
+  plan: 'free',
+  features: {
+    whitelabel: false,
+    rewards: false,
+    leaderboards: false,
+    customEndCard: false,
+  },
+  monthlyPlays: 5000,
+};
+
+function applyEntitlementToEmbedUi(entitlement, state, elements, rawCta) {
+  const ent =
+    entitlement && entitlement.features
+      ? entitlement
+      : { ...FREE_ENTITLEMENT, features: { ...FREE_ENTITLEMENT.features } };
+
+  state.entitlement = ent;
+
+  const embedCreatorCredit = document.getElementById('embedCreatorCredit');
+  if (embedCreatorCredit) {
+    embedCreatorCredit.hidden = Boolean(ent.features.whitelabel);
+  }
+
+  if (elements.btnEmbedSponsorCta && elements.embedSponsorCtaText) {
+    if (ent.features.customEndCard && rawCta.text && rawCta.url) {
+      state.ctaText = rawCta.text;
+      state.ctaUrl = rawCta.url;
+      elements.btnEmbedSponsorCta.href = rawCta.url;
+      elements.embedSponsorCtaText.textContent = rawCta.text;
+      elements.btnEmbedSponsorCta.hidden = false;
+    } else if (!ent.features.customEndCard && state.publisherKey) {
+      state.ctaText = '';
+      state.ctaUrl = '';
+      elements.btnEmbedSponsorCta.hidden = true;
+    }
+  }
+}
+
+async function fetchAndApplyEntitlement(pub, state, elements, rawCta, onEntitlementReady) {
+  const cacheKey = `brainsweep_entitlement_${pub}`;
+  try {
+    const cachedRaw = sessionStorage.getItem(cacheKey);
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw);
+      if (cached && typeof cached.exp === 'number' && cached.exp > Date.now() && cached.features) {
+        applyEntitlementToEmbedUi(cached, state, elements, rawCta);
+        if (typeof onEntitlementReady === 'function') onEntitlementReady(cached);
+        return;
+      }
+    }
+  } catch {
+    // ignore sessionStorage errors
+  }
+
+  try {
+    const cfg = window.BRAINSWEEP_CONFIG || {};
+    const apiBase = typeof cfg.apiBase === 'string' ? cfg.apiBase.replace(/\/$/, '') : '';
+    const resp = await fetch(`${apiBase}/api/entitlement?pub=${encodeURIComponent(pub)}`);
+    if (!resp.ok) {
+      applyEntitlementToEmbedUi(FREE_ENTITLEMENT, state, elements, rawCta);
+      if (typeof onEntitlementReady === 'function') onEntitlementReady(FREE_ENTITLEMENT);
+      return;
+    }
+    const data = await resp.json();
+    if (data && data.features && typeof data.plan === 'string') {
+      try {
+        sessionStorage.setItem(cacheKey, JSON.stringify(data));
+      } catch {
+        // ignore storage quota errors
+      }
+      applyEntitlementToEmbedUi(data, state, elements, rawCta);
+      if (typeof onEntitlementReady === 'function') onEntitlementReady(data);
+      return;
+    }
+  } catch {
+    // Offline or network failure: always fall back to free, never premium
+  }
+
+  applyEntitlementToEmbedUi(FREE_ENTITLEMENT, state, elements, rawCta);
+  if (typeof onEntitlementReady === 'function') onEntitlementReady(FREE_ENTITLEMENT);
+}
+
 export function applyEmbedUrlParams({
   state,
   DIFFICULTIES,
@@ -11,11 +94,14 @@ export function applyEmbedUrlParams({
   trackEvent,
   postEmbedEvent,
   elements,
+  onEntitlementReady,
 }) {
   try {
     const params = new URLSearchParams(window.location.search || '');
     const embedParam = params.get('embed');
-    state.isEmbedMode = embedParam === 'true' || embedParam === '1';
+    const pubParam = (params.get('pub') || '').trim();
+    state.publisherKey = /^pk_(live|test)_[A-Za-z0-9]{16,40}$/.test(pubParam) ? pubParam : '';
+    state.isEmbedMode = embedParam === 'true' || embedParam === '1' || Boolean(state.publisherKey);
 
     const dailyParam = params.get('daily');
     if (dailyParam === '1' || dailyParam === 'true') {
@@ -76,7 +162,8 @@ export function applyEmbedUrlParams({
 
     const safeCtaText = sanitizePlainText(params.get('cta_text'), 24);
     const safeCtaUrl = sanitizeHttpsUrl(params.get('cta_url'));
-    if (safeCtaText && safeCtaUrl && elements.btnEmbedSponsorCta && elements.embedSponsorCtaText) {
+    const rawCta = { text: safeCtaText, url: safeCtaUrl };
+    if (!state.publisherKey && safeCtaText && safeCtaUrl && elements.btnEmbedSponsorCta && elements.embedSponsorCtaText) {
       state.ctaText = safeCtaText;
       state.ctaUrl = safeCtaUrl;
       elements.btnEmbedSponsorCta.href = safeCtaUrl;
@@ -87,27 +174,35 @@ export function applyEmbedUrlParams({
       document.documentElement.setAttribute('data-embed', 'true');
       document.body.classList.add('embed-mode');
 
-      const embedCreatorCredit = document.getElementById('embedCreatorCredit');
-      const isWhitelabeled =
-        window.BrainSweepAnalytics &&
-        typeof window.BrainSweepAnalytics.isWhitelabelAuthorized === 'function' &&
-        window.BrainSweepAnalytics.isWhitelabelAuthorized();
-      if (embedCreatorCredit) {
-        embedCreatorCredit.hidden = Boolean(isWhitelabeled);
-      }
+      if (state.publisherKey) {
+        // Keyed embeds rely on server /embed framing + /api/entitlement; start as free until verified
+        state.embedLicensed = true;
+        applyEntitlementToEmbedUi(FREE_ENTITLEMENT, state, elements, rawCta);
+        fetchAndApplyEntitlement(state.publisherKey, state, elements, rawCta, onEntitlementReady);
+      } else {
+        // Legacy no-key embed fallback
+        const embedCreatorCredit = document.getElementById('embedCreatorCredit');
+        const isWhitelabeled =
+          window.BrainSweepAnalytics &&
+          typeof window.BrainSweepAnalytics.isWhitelabelAuthorized === 'function' &&
+          window.BrainSweepAnalytics.isWhitelabelAuthorized();
+        if (embedCreatorCredit) {
+          embedCreatorCredit.hidden = Boolean(isWhitelabeled);
+        }
 
-      if (
-        window.BrainSweepAnalytics &&
-        typeof window.BrainSweepAnalytics.checkEmbedDomainLicense === 'function'
-      ) {
-        const license = window.BrainSweepAnalytics.checkEmbedDomainLicense();
-        state.embedLicensed = Boolean(license.allowed);
-        if (!state.embedLicensed && elements.unlicensedEmbedOverlay) {
-          if (elements.unlicensedSiteLink && getAppConfig().siteUrl) {
-            elements.unlicensedSiteLink.href = getAppConfig().siteUrl;
+        if (
+          window.BrainSweepAnalytics &&
+          typeof window.BrainSweepAnalytics.checkEmbedDomainLicense === 'function'
+        ) {
+          const license = window.BrainSweepAnalytics.checkEmbedDomainLicense();
+          state.embedLicensed = Boolean(license.allowed);
+          if (!state.embedLicensed && elements.unlicensedEmbedOverlay) {
+            if (elements.unlicensedSiteLink && getAppConfig().siteUrl) {
+              elements.unlicensedSiteLink.href = getAppConfig().siteUrl;
+            }
+            closeAllOverlayModals();
+            elements.unlicensedEmbedOverlay.hidden = false;
           }
-          closeAllOverlayModals();
-          elements.unlicensedEmbedOverlay.hidden = false;
         }
       }
 

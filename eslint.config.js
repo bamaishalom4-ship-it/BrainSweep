@@ -41,7 +41,7 @@ export default [
     },
   },
   {
-    files: ['eslint.config.js', 'playwright.config.js', 'vitest.config.js', 'tests/**/*.js', 'scripts/**/*.mjs', 'src/**/*.js'],
+    files: ['eslint.config.js', 'playwright.config.js', 'vitest.config.js', 'tests/**/*.js', 'scripts/**/*.mjs', 'src/**/*.js', 'api/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
