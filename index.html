@@ -944,15 +944,30 @@
          ===================================================================== -->
     <div class="modal-backdrop" id="resultsModal" role="dialog" aria-modal="true" aria-labelledby="resultHeadline" aria-hidden="true" inert>
       <div class="modal-card results-card" id="resultsCard">
-        <!-- a. One slim top row: leaderboard trigger (non-embed), status banner & streak chip -->
-        <div class="results-top-row">
-          <button type="button" class="results-top-icon-btn" id="btnLeaderboardResults" title="Leaderboard" aria-label="Open Leaderboard">
-            <svg viewBox="0 0 36 32" width="22" height="20" fill="currentColor" aria-hidden="true">
+        <!-- Top nav strip (Screenshot 1 format: podium, player name, settings gear + dashed divider) -->
+        <div class="top-nav-strip modal-nav-strip results-nav-strip">
+          <button type="button" class="top-strip-icon-btn" id="btnLeaderboardResults" title="Leaderboard" aria-label="Open Leaderboard">
+            <svg viewBox="0 0 36 32" width="26" height="24" fill="currentColor" aria-hidden="true">
               <path d="M3 13 L10 13 L11 29 L5 29 Z" />
               <path d="M26 16 L33 16 L31 29 L25 29 Z" />
               <path fill-rule="evenodd" clip-rule="evenodd" d="M12.5 5 L23.5 5 L22.5 29 L13.5 29 Z M17 9 L19.5 9 L19.5 20 L17 20 L17 12 L15.5 12 L15.5 10.2 Z" />
             </svg>
           </button>
+
+          <button type="button" class="top-player-center" id="btnResultsChangeUser" title="Click to set or change Player Name">
+            <span class="top-player-name" id="resultsPlayerName">GUEST</span>
+          </button>
+
+          <button type="button" class="top-strip-icon-btn" id="btnResultsMenuIcon" title="Open Settings" aria-label="Open Settings">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.2" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Status banner + streak pill row (Screenshot 1 format) -->
+        <div class="results-badge-row results-top-row">
           <span class="badge-pill results-banner-pill" id="resultBadge">ROUND COMPLETE</span>
           <span class="streak-fire-pill results-streak-pill" id="resStreakBadge">🔥 0</span>
         </div>
