@@ -38,7 +38,11 @@ import {
   buildHomeDailyStatus,
   choosePostRoundAction,
 } from './retention.js';
-import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
+import {
+  placeTilesNonOverlapping,
+  createTileMotionState,
+  stepNodesMotion,
+} from './layout.js';
 import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
 
 (() => {
@@ -315,6 +319,9 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     roundEventLog: [],
     roundPenaltyMs: 0,
     roundActiveElapsedMs: 0,
+    needsEntrance: false,
+    entranceElapsed: 0,
+    entranceTotalDuration: 0,
     hintsUsed: 0,
     hintPulseTimer: 0,
     memoryPeekTimer: 0,
@@ -770,16 +777,20 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
   }
 
   function buildSingleNodeObject(value, isDistractor, indexSeed, count, baseSpeed, radius, isHard) {
-    const patternsPool = ['spiral', 'zigzag', 'random', 'wave'];
-    const assignedPattern =
-      state.pattern === 'mixed'
-        ? patternsPool[indexSeed % patternsPool.length]
-        : state.pattern;
-
     const pos = findSafeSpawnPosition(radius);
-    const angle = indexSeed * 2.399963 + (Math.random() - 0.5) * 0.5;
     const motionFactor = state.reducedMotion ? 0.6 : 1.0;
-    const speed = baseSpeed * motionFactor * (0.9 + (indexSeed % 5) * 0.055);
+    const motion = createTileMotionState({
+      index: indexSeed,
+      count,
+      pos,
+      width: canvasWidth,
+      height: canvasHeight,
+      baseSpeed,
+      motionFactor,
+      pattern: state.pattern,
+      isHard,
+      rng: Math.random,
+    });
 
     return {
       value,
@@ -787,27 +798,10 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
       isDistractor,
       x: pos.x,
       y: pos.y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
       radius,
-      speed,
-      pattern: assignedPattern,
-
-      preferredRing: 0.24 + ((indexSeed % count) / Math.max(1, count - 1)) * 0.7,
-      orbitDir: 1,
-
-      zigTimer: (indexSeed * 0.19) % 1.2,
-      zigPeriod: (isHard ? 0.72 : 1.1) + (indexSeed % 4) * 0.2,
-      zigDirX: indexSeed % 2 === 0 ? 1 : -1,
-      zigDirY: indexSeed % 3 === 0 ? 1 : -1,
-
-      wavePhase: indexSeed * 0.65,
-      waveFreq: (isHard ? 2.25 : 1.5) + (indexSeed % 3) * 0.35,
-      waveDirX: indexSeed % 2 === 0 ? 1 : -1,
-
-      wanderPhase: indexSeed * 1.1,
-      wanderRate: (indexSeed % 2 === 0 ? 1 : -1) * ((isHard ? 0.68 : 0.4) + (indexSeed % 4) * 0.12),
-
+      ...motion,
+      spawnDelay: state.reducedMotion ? 0 : motion.spawnDelay,
+      spawnDuration: state.reducedMotion ? 0 : motion.spawnDuration,
       trail: [],
       errorFlash: 0,
       extracted: false,
@@ -891,49 +885,35 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
       rng,
     });
 
-    const patternsPool = ['spiral', 'zigzag', 'random', 'wave'];
     const isHard = state.difficulty === 'hard';
     const motionFactor = state.reducedMotion ? 0.6 : 1.0;
 
     for (let i = 1; i <= count; i++) {
-      const assignedPattern =
-        state.pattern === 'mixed' ? patternsPool[(i - 1) % patternsPool.length] : state.pattern;
-
       const pos = positions[i - 1];
-      const x = pos.x;
-      const y = pos.y;
-
-      const angle = i * 2.399963 + (rng() - 0.5) * 0.5;
-      const speed = cfg.baseSpeed * motionFactor * (0.9 + (i % 5) * 0.055);
       const isDistractor = distractorSet.has(i);
+      const motion = createTileMotionState({
+        index: i - 1,
+        count,
+        pos,
+        width: canvasWidth,
+        height: canvasHeight,
+        baseSpeed: cfg.baseSpeed,
+        motionFactor,
+        pattern: state.pattern,
+        isHard,
+        rng,
+      });
 
       nodes.push({
         value: i,
         isTarget: !isDistractor,
         isDistractor,
-        x,
-        y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
+        x: pos.x,
+        y: pos.y,
         radius,
-        speed,
-        pattern: assignedPattern,
-
-        preferredRing: 0.22 + ((i - 1) / Math.max(1, count - 1)) * 0.74,
-        orbitDir: 1,
-
-        zigTimer: (i * 0.19) % 1.2,
-        zigPeriod: (isHard ? 0.72 : 1.1) + (i % 4) * 0.2,
-        zigDirX: i % 2 === 0 ? 1 : -1,
-        zigDirY: i % 3 === 0 ? 1 : -1,
-
-        wavePhase: i * 0.65,
-        waveFreq: (isHard ? 2.25 : 1.5) + (i % 3) * 0.35,
-        waveDirX: i % 2 === 0 ? 1 : -1,
-
-        wanderPhase: i * 1.1,
-        wanderRate: (i % 2 === 0 ? 1 : -1) * ((isHard ? 0.68 : 0.4) + (i % 4) * 0.12),
-
+        ...motion,
+        spawnDelay: state.reducedMotion ? 0 : motion.spawnDelay,
+        spawnDuration: state.reducedMotion ? 0 : motion.spawnDuration,
         trail: [],
         errorFlash: 0,
         extracted: false,
@@ -944,151 +924,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
   }
 
   function updateNodes(dt) {
-    const cx = canvasWidth / 2;
-    const cy = canvasHeight / 2;
-    const halfW = Math.max(80, canvasWidth * 0.46);
-    const halfH = Math.max(80, canvasHeight * 0.46);
-
-    for (let i = 0; i < state.nodes.length; i++) {
-      const n = state.nodes[i];
-      if (n.extracted) continue;
-
-      if (n.errorFlash > 0) {
-        n.errorFlash = Math.max(0, n.errorFlash - dt * 3);
-      }
-
-      if (state.draggingNode === n) {
-        continue;
-      }
-
-      const pat = n.pattern;
-      let desiredVx = n.vx;
-      let desiredVy = n.vy;
-
-      if (pat === 'spiral') {
-        const normX = (n.x - cx) / halfW;
-        const normY = (n.y - cy) / halfH;
-        const currentR = Math.max(0.08, Math.hypot(normX, normY));
-
-        const tanNormX = (-normY / currentR) * n.orbitDir;
-        const tanNormY = (normX / currentR) * n.orbitDir;
-
-        const radialErr = n.preferredRing - currentR;
-        const radNormX = (normX / currentR) * radialErr * 0.45;
-        const radNormY = (normY / currentR) * radialErr * 0.45;
-
-        const rawVx = (tanNormX + radNormX) * halfW;
-        const rawVy = (tanNormY + radNormY) * halfH;
-        const rawLen = Math.max(0.001, Math.hypot(rawVx, rawVy));
-
-        desiredVx = (rawVx / rawLen) * n.speed;
-        desiredVy = (rawVy / rawLen) * n.speed;
-      } else if (pat === 'zigzag') {
-        n.zigTimer += dt;
-        if (n.zigTimer >= n.zigPeriod) {
-          n.zigTimer = 0;
-          n.zigDirY *= -1;
-        }
-        desiredVx = n.zigDirX * n.speed * 0.85;
-        desiredVy = n.zigDirY * n.speed * 0.85;
-      } else if (pat === 'wave') {
-        n.wavePhase += n.waveFreq * dt;
-        desiredVx = n.waveDirX * n.speed * 0.9;
-        desiredVy = Math.cos(n.wavePhase) * n.speed * 0.75;
-      } else {
-        n.wanderPhase += n.wanderRate * dt;
-        const curAngle = Math.atan2(n.vy, n.vx) + Math.sin(n.wanderPhase) * 0.65 * dt;
-        desiredVx = Math.cos(curAngle) * n.speed;
-        desiredVy = Math.sin(curAngle) * n.speed;
-      }
-
-      const blend = Math.min(1, dt * 6);
-      n.vx += (desiredVx - n.vx) * blend;
-      n.vy += (desiredVy - n.vy) * blend;
-    }
-
-    for (let i = 0; i < state.nodes.length; i++) {
-      const a = state.nodes[i];
-      if (a.extracted || state.draggingNode === a) continue;
-
-      for (let j = i + 1; j < state.nodes.length; j++) {
-        const b = state.nodes[j];
-        if (b.extracted || state.draggingNode === b) continue;
-
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const comfortDist = a.radius + b.radius + 10;
-        const distSq = dx * dx + dy * dy;
-
-        if (distSq > 0.001 && distSq < comfortDist * comfortDist) {
-          const dist = Math.sqrt(distSq);
-          const nx = dx / dist;
-          const ny = dy / dist;
-
-          const overlapRatio = (comfortDist - dist) / comfortDist;
-          const pushImpulse = overlapRatio * 155 * dt;
-          a.vx -= nx * pushImpulse;
-          a.vy -= ny * pushImpulse;
-          b.vx += nx * pushImpulse;
-          b.vy += ny * pushImpulse;
-
-          const hardMin = a.radius + b.radius + 2;
-          if (dist < hardMin) {
-            const corr = (hardMin - dist) * 0.22;
-            a.x -= nx * corr;
-            a.y -= ny * corr;
-            b.x += nx * corr;
-            b.y += ny * corr;
-          }
-        }
-      }
-    }
-
-    for (let i = 0; i < state.nodes.length; i++) {
-      const n = state.nodes[i];
-      if (n.extracted || state.draggingNode === n) continue;
-
-      const spd = Math.hypot(n.vx, n.vy);
-      const maxSpd = n.speed * 1.35;
-      if (spd > maxSpd) {
-        n.vx = (n.vx / spd) * maxSpd;
-        n.vy = (n.vy / spd) * maxSpd;
-      }
-
-      n.x += n.vx * dt;
-      n.y += n.vy * dt;
-
-      const pad = n.radius + 14;
-      const minX = pad;
-      const maxX = canvasWidth - pad;
-      const minY = pad;
-      const maxY = canvasHeight - pad;
-
-      if (n.x < minX) {
-        n.x = minX;
-        n.vx = Math.abs(n.vx);
-        n.zigDirX = 1;
-        n.waveDirX = 1;
-      } else if (n.x > maxX) {
-        n.x = maxX;
-        n.vx = -Math.abs(n.vx);
-        n.zigDirX = -1;
-        n.waveDirX = -1;
-      }
-
-      if (n.y < minY) {
-        n.y = minY;
-        n.vy = Math.abs(n.vy);
-        n.zigDirY = 1;
-      } else if (n.y > maxY) {
-        n.y = maxY;
-        n.vy = -Math.abs(n.vy);
-        n.zigDirY = -1;
-      }
-    }
-
-    // Post-step gentle separation so moving tiles never remain stacked on top of each other
-    applyGentleSeparation(state.nodes, {
+    stepNodesMotion(state.nodes, {
       width: canvasWidth,
       height: canvasHeight,
       dt,
@@ -1723,6 +1559,17 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
         }
 
         ctx.save();
+        if (state.entranceTotalDuration > 0 && state.entranceElapsed < state.entranceTotalDuration) {
+          const delay = n.spawnDelay || 0;
+          const dur = Math.max(0.05, n.spawnDuration || 0.24);
+          const tNorm = Math.max(0, Math.min(1, (state.entranceElapsed - delay) / dur));
+          const ease = 1 - Math.pow(1 - tNorm, 3);
+          const scale = 0.7 + 0.3 * ease;
+          ctx.globalAlpha *= ease;
+          ctx.translate(n.x, n.y);
+          ctx.scale(scale, scale);
+          ctx.translate(-n.x, -n.y);
+        }
         const r = isDragging ? n.radius * 1.2 : n.radius;
 
         ctx.beginPath();
@@ -2049,6 +1896,9 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     state.roundEventLog = [];
     state.roundPenaltyMs = 0;
     state.roundActiveElapsedMs = 0;
+    state.needsEntrance = !state.reducedMotion && !state.isPracticeRound;
+    state.entranceElapsed = 0;
+    state.entranceTotalDuration = 0;
     state.hintsUsed = 0;
     state.hintPulseTimer = 0;
     state.splits = [];
@@ -2125,6 +1975,15 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     if (!state.embedLicensed) return;
     hideArenaOverlays();
     state.status = 'playing';
+    if (state.needsEntrance && !state.reducedMotion && !state.isPracticeRound) {
+      state.entranceElapsed = 0;
+      state.entranceTotalDuration = 0.34;
+      state.needsEntrance = false;
+    } else {
+      state.entranceElapsed = 0;
+      state.entranceTotalDuration = 0;
+      state.needsEntrance = false;
+    }
 
     if (!state.isOfflineMode) {
       triggerTargetHudPulse();
@@ -2872,7 +2731,17 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     const dt = Math.min(0.033, Math.max(0.001, (now - state.lastFrameTime) / 1000));
     state.lastFrameTime = now;
 
-    if (state.status === 'playing' && !state.isPracticeRound) {
+    const inEntrance =
+      state.status === 'playing' &&
+      state.entranceTotalDuration > 0 &&
+      state.entranceElapsed < state.entranceTotalDuration;
+
+    if (inEntrance) {
+      state.entranceElapsed = Math.min(state.entranceTotalDuration, state.entranceElapsed + dt);
+      if (state.entranceElapsed >= state.entranceTotalDuration) {
+        state.lastExtractTimestamp = now / 1000;
+      }
+    } else if (state.status === 'playing' && !state.isPracticeRound) {
       state.roundActiveElapsedMs += dt * 1000;
       state.timeRemaining -= dt;
       if (state.timeRemaining <= 0) {
@@ -2884,7 +2753,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
       }
     }
 
-    if (state.status !== 'paused' && state.status !== 'tutorial') {
+    if (state.status !== 'paused' && state.status !== 'tutorial' && !inEntrance) {
       updateNodes(dt);
       updateEffects(dt);
     }
@@ -5735,6 +5604,10 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     nextTarget: state.nextTarget,
     tapMode: state.tapMode,
     timeRemaining: state.timeRemaining,
+    canvasWidth,
+    canvasHeight,
+    entranceActive:
+      state.entranceTotalDuration > 0 && state.entranceElapsed < state.entranceTotalDuration,
     nodes: state.nodes
       .filter((n) => !n.extracted)
       .map((n) => ({
@@ -5746,6 +5619,15 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
         radius: n.radius,
         pattern: n.pattern,
       })),
+    stepPhysicsForTest: (seconds) => {
+      state.entranceElapsed = state.entranceTotalDuration;
+      const steps = Math.max(1, Math.round(seconds * 60));
+      const dt = 1 / 60;
+      for (let i = 0; i < steps; i++) {
+        updateNodes(dt);
+      }
+      render();
+    },
     triggerTimeExpiredForTest: () => {
       if (state.status === 'playing') {
         state.timeRemaining = 0;
