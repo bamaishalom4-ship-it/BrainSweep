@@ -234,6 +234,9 @@ import {
     isEmbedMode: false,
     embedLicensed: true,
     publisherDomain: '',
+    publisherKey: '',
+    entitlement: null,
+    serverRound: null,
     isDailyMode: false,
     isDailyPractice: false,
     dailyDateKey: getLagosDateString(),
@@ -1866,6 +1869,35 @@ import {
       pattern: state.pattern,
       isDaily: state.isDailyMode,
     });
+
+    // Plan 005 Step 5: Non-blocking server round start token (unverified fallback if offline/failed)
+    state.serverRound = { roundId: '', token: '', verified: false };
+    if (!state.isOfflineMode && navigator.onLine) {
+      const apiBase = typeof getAppConfig().apiBase === 'string' ? getAppConfig().apiBase.replace(/\/$/, '') : '';
+      fetchWithTimeout(
+        `${apiBase}/api/round/start`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            playerId: getOrCreatePlayerId(),
+            difficulty: state.difficulty,
+            isDaily: state.isDailyMode,
+            pub: state.publisherKey || undefined,
+          }),
+        },
+        6000
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data && data.roundId && data.token) {
+            state.serverRound = { roundId: data.roundId, token: data.token, verified: true };
+          }
+        })
+        .catch(() => {
+          state.serverRound = { roundId: '', token: '', verified: false };
+        });
+    }
   }
 
   function startGame(options = {}) {
@@ -2096,6 +2128,42 @@ import {
         completedAll,
         isDaily: state.isDailyMode,
       });
+
+      // Plan 005 Step 5: Submit verified round to /api/round/finish (never submits unverified rounds)
+      if (state.serverRound && state.serverRound.verified && state.serverRound.roundId && state.serverRound.token) {
+        const savedUser = getSavedUser();
+        const apiBase = typeof getAppConfig().apiBase === 'string' ? getAppConfig().apiBase.replace(/\/$/, '') : '';
+        const roundSnapshot = { ...state.serverRound };
+        fetchWithTimeout(
+          `${apiBase}/api/round/finish`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              roundId: roundSnapshot.roundId,
+              token: roundSnapshot.token,
+              score: sessionScore,
+              timeTakenMs,
+              username: (savedUser && savedUser.username) || '',
+              email: (savedUser && savedUser.email) || '',
+              marketingOptIn: Boolean(savedUser && savedUser.marketingOptIn),
+              streakDays: getActiveStreakCount(),
+            }),
+          },
+          8000
+        )
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (data && data.reward && data.reward.label && data.reward.token) {
+              if (typeof window.__brainsweepOnReward === 'function') {
+                window.__brainsweepOnReward(data.reward);
+              }
+            }
+          })
+          .catch(() => {
+            // Keep local mirror offline fallback silently
+          });
+      }
 
       // Submit score (with smart registration timing & daily practice guard)
       handleGameEndLeaderboardSubmission({

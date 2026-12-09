@@ -21,3 +21,43 @@ create table if not exists publisher_domains (
 );
 
 create index if not exists idx_publisher_domains_domain on publisher_domains (domain);
+
+-- Plan 005 Step 1: Validated score backend tables (additive)
+
+create table if not exists players (
+  player_id text primary key,
+  username text not null,
+  email_hash text null,
+  marketing_opt_in boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists marketing_contacts (
+  player_id text primary key references players(player_id) on delete cascade,
+  email text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists rounds (
+  round_id text primary key,
+  player_id text not null,
+  publisher_id uuid null references publishers(id) on delete set null,
+  difficulty text not null check (difficulty in ('easy', 'medium', 'hard')),
+  is_daily boolean not null default false,
+  daily_key text null,
+  started_at timestamptz not null default now(),
+  finished_at timestamptz null,
+  score int null,
+  time_ms int null,
+  status text not null default 'started' check (status in ('started', 'accepted', 'rejected', 'imported'))
+);
+
+create index if not exists idx_rounds_board on rounds (difficulty, is_daily, daily_key, score desc);
+create index if not exists idx_rounds_publisher on rounds (publisher_id, difficulty, status);
+
+create table if not exists rate_limits (
+  bucket_key text not null,
+  window_hour timestamptz not null,
+  count int not null default 1,
+  primary key (bucket_key, window_hour)
+);

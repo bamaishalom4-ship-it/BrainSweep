@@ -9,6 +9,7 @@ window.BRAINSWEEP_CONFIG = {
   country: 'Nigeria',
   contactEmail: 'madebykubo@gmail.com',
   siteUrl: 'https://brainsweep-tau.vercel.app',
+  apiBase: '', // Same-origin Vercel Functions (/api/round/*, /api/leaderboard, /api/entitlement)
   leaderboardApiUrl:
     'https://script.google.com/macros/s/AKfycbziXn-4cNUEga8XpnoPAF22gOtCH9cIFaj2HojI1A4Aap_yNzCWkss37ne3U3kEic-A/exec',
   // First public Daily Sweep launch date (Africa/Lagos, YYYY-MM-DD) so the launch day is Daily #1

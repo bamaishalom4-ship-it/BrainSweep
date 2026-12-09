@@ -12,7 +12,7 @@ Goal: turn BrainSweep into a paid engagement and retention widget for blogs, web
 | 002 | Widget loader, compact embed layout, two-way host messaging | P1 | L | 001 | DONE |
 | 003 | ES modules, build step, tighter security policy | P2 | L | 001, 002 | DONE |
 | 004 | Publisher keys and server-enforced licensing with tiers | P1 | L | 001, 002, 003 | DONE |
-| 005 | Validated score API replacing Apps Script | P1 | L | 001, 003 | TODO |
+| 005 | Validated score API replacing Apps Script | P1 | L | 001, 003 | DONE |
 | 006 | Publisher analytics, dashboard and monthly reports | P2 | L | 004, 005 | TODO |
 | 007 | Publisher rewards and host-scoped leaderboards | P1 | L | 004, 005 | TODO |
 | 008 | Billing and plan management (Paystack, optional Stripe) | P2 | L | 004, 006 | TODO |
