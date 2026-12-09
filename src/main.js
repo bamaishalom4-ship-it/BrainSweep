@@ -249,6 +249,7 @@ import {
     difficulty: 'easy',
     pattern: 'spiral',
     theme: 'amber',
+    skin: 'retro',
     brandColor: '',
     sponsorText: '',
     ctaText: '',
@@ -1207,9 +1208,44 @@ import {
 
     state.currentStepIndex += 1;
     state.streak += 1;
-    sound.playExtract(state.currentStepIndex, state.isOfflineMode ? 30 : state.targetCount);
+    sound.playExtract(state.streak, state.isOfflineMode ? 30 : state.targetCount);
     const activeTheme = getActiveThemeColors();
     spawnExtractParticles(dropX, dropY, activeTheme.primary);
+
+    // Plan 010 Step 3: Game feel (DOM pixel burst, combo counter at 3+, tiny haptic — all disabled in Reduced Motion)
+    if (!state.reducedMotion) {
+      if (ghostLayer) {
+        for (let i = 0; i < 6; i++) {
+          const p = document.createElement('span');
+          p.className = 'extract-burst-particle';
+          const angle = (Math.PI * 2 * i) / 6;
+          const dist = 24 + (i % 2) * 14;
+          p.style.left = `${dropX}px`;
+          p.style.top = `${dropY}px`;
+          p.style.setProperty('--bx', `${Math.round(Math.cos(angle) * dist)}px`);
+          p.style.setProperty('--by', `${Math.round(Math.sin(angle) * dist)}px`);
+          ghostLayer.appendChild(p);
+          setTimeout(() => p.remove(), 360);
+        }
+      }
+      if (state.streak >= 3) {
+        const comboEl = document.getElementById('arenaComboCounter');
+        if (comboEl) {
+          comboEl.textContent = `${state.streak}x COMBO!`;
+          comboEl.hidden = false;
+          comboEl.style.animation = 'none';
+          void comboEl.offsetWidth;
+          comboEl.style.animation = '';
+        }
+      }
+      if (navigator && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(15);
+        } catch {
+          // ignore unsupported vibrate
+        }
+      }
+    }
 
     const badge = document.createElement('span');
     badge.className = 'extracted-badge';
@@ -1378,8 +1414,8 @@ import {
       sound.playError();
 
       if (!state.reducedMotion) {
-        extractionFrame.classList.add('error-flash');
-        setTimeout(() => extractionFrame.classList.remove('error-flash'), 220);
+        extractionFrame.classList.add('error-flash', 'decoy-shake');
+        setTimeout(() => extractionFrame.classList.remove('error-flash', 'decoy-shake'), 220);
       }
 
       if (state.isOfflineMode) {
@@ -1403,6 +1439,7 @@ import {
 
       const isGapDistractor = state.distractorSet.has(hitNode.value);
       if (isGapDistractor) {
+        sound.playDecoy();
         // Phase 6.2: Online decoy penalty (-1.0s Easy, -1.5s Medium, -2.0s Hard)
         const penaltySec = DIFFICULTIES[state.difficulty].decoyPenaltySec || 1.0;
         state.timeRemaining = Math.max(0, state.timeRemaining - penaltySec);
@@ -1712,15 +1749,19 @@ import {
     const pct = Math.max(0, Math.min(100, (t / state.totalDuration) * 100));
     timerProgressBar.style.width = `${pct}%`;
 
+    const timerCardEl = document.getElementById('timerHudCard');
     if (t <= 10) {
       hudTimer.className = 'hud-value mono accent-rose';
       timerProgressBar.style.background = 'var(--accent-rose)';
+      if (timerCardEl) timerCardEl.classList.toggle('timer-urgent-pulse', !state.reducedMotion && t > 0);
     } else if (t <= 25) {
       hudTimer.className = 'hud-value mono accent-amber';
       timerProgressBar.style.background = 'var(--accent-amber)';
+      if (timerCardEl) timerCardEl.classList.remove('timer-urgent-pulse');
     } else {
       hudTimer.className = 'hud-value mono';
       timerProgressBar.style.background = 'var(--text-main)';
+      if (timerCardEl) timerCardEl.classList.remove('timer-urgent-pulse');
     }
   }
 
@@ -2098,7 +2139,22 @@ import {
         resTotalScoreBanner.textContent = `Total Score: ${localCumulativeTotal}`;
       }
 
-      document.getElementById('resExtracted').textContent = `${sessionScore}`;
+      const resExtractedEl = document.getElementById('resExtracted');
+      if (resExtractedEl) {
+        if (!state.reducedMotion && sessionScore > 0) {
+          let frame = 0;
+          const totalFrames = 12;
+          const stepCountUp = () => {
+            frame += 1;
+            const val = Math.round((sessionScore * frame) / totalFrames);
+            resExtractedEl.textContent = String(val);
+            if (frame < totalFrames) requestAnimationFrame(stepCountUp);
+          };
+          requestAnimationFrame(stepCountUp);
+        } else {
+          resExtractedEl.textContent = `${sessionScore}`;
+        }
+      }
       document.getElementById('resTime').textContent = `${localCumulativeTotal}`;
       const avgSpeed = sessionScore > 0 ? `${(timeTaken / sessionScore).toFixed(2)}s / #` : '—';
       document.getElementById('resAvgSpeed').textContent = avgSpeed;
@@ -4877,8 +4933,51 @@ import {
   initIosInstallPrompt();
   initCookieConsentBanner();
   syncNetworkModeUI();
+  function syncDesktopSideRail() {
+    const streakEl = document.getElementById('desktopSideStreak');
+    const lbList = document.getElementById('desktopMiniLbList');
+    if (streakEl) {
+      const s = getActiveStreakCount();
+      streakEl.textContent = `🔥 ${s}-day streak`;
+    }
+    if (lbList) {
+      const top5 = getLocalTop50ForBoard('today', state.difficulty).slice(0, 5);
+      lbList.innerHTML = '';
+      if (top5.length === 0) {
+        const li = document.createElement('li');
+        const label = document.createElement('span');
+        label.textContent = 'Play Daily to rank #1';
+        const dash = document.createElement('span');
+        dash.textContent = '—';
+        li.appendChild(label);
+        li.appendChild(dash);
+        lbList.appendChild(li);
+      } else {
+        top5.forEach((row) => {
+          const li = document.createElement('li');
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = `${row.position}. ${row.username}`;
+          const scoreSpan = document.createElement('span');
+          scoreSpan.textContent = `${row.score}`;
+          li.appendChild(nameSpan);
+          li.appendChild(scoreSpan);
+          lbList.appendChild(li);
+        });
+      }
+    }
+  }
+
+  const btnDesktopSideDaily = document.getElementById('btnDesktopSideDaily');
+  if (btnDesktopSideDaily) {
+    btnDesktopSideDaily.addEventListener('click', () => {
+      sound.init();
+      startGame({ daily: true });
+    });
+  }
+
   syncSettingsUI();
   syncDailyAndStreakUI();
+  syncDesktopSideRail();
   maybeShowLocalDailyReminder();
   checkAchievements({ notify: false });
   resizeCanvas();

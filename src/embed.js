@@ -1,4 +1,5 @@
 import { sanitizePlainText, sanitizeHttpsUrl } from './util/sanitize.js';
+import { pickAccessibleTextColor } from './contrast.js';
 
 const FREE_ENTITLEMENT = {
   plan: 'free',
@@ -128,6 +129,12 @@ export function applyEmbedUrlParams({
       applyColorTheme(themeParam, false);
     }
 
+    const skinParam = (params.get('skin') || '').toLowerCase();
+    if (skinParam === 'clean' || skinParam === 'retro') {
+      state.skin = skinParam;
+      document.documentElement.setAttribute('data-skin', skinParam);
+    }
+
     const inputParam = (params.get('input') || '').toLowerCase();
     if (inputParam === 'tap') {
       state.tapMode = true;
@@ -141,6 +148,9 @@ export function applyEmbedUrlParams({
     if (rawBrandColor && /^#[0-9a-fA-F]{6}$/.test(hexCandidate)) {
       state.brandColor = hexCandidate;
       applyColorTheme(state.theme, false);
+      const contrastFg = pickAccessibleTextColor(hexCandidate);
+      document.documentElement.style.setProperty('--accent', hexCandidate);
+      document.documentElement.style.setProperty('--accent-contrast', contrastFg);
     }
 
     const safeLogoUrl = sanitizeHttpsUrl(params.get('brand_logo'));

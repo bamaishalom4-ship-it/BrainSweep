@@ -5,6 +5,7 @@
   const inpDomain = document.getElementById('inpDomain');
   const selDifficulty = document.getElementById('selDifficulty');
   const selTheme = document.getElementById('selTheme');
+  const selSkin = document.getElementById('selSkin');
   const selPattern = document.getElementById('selPattern');
   const selWidth = document.getElementById('selWidth');
   const chkDaily = document.getElementById('chkDaily');
@@ -36,6 +37,9 @@
     params.set('consent', '1');
     params.set('difficulty', selDifficulty.value || 'easy');
     params.set('theme', selTheme.value || 'amber');
+    if (selSkin && selSkin.value === 'clean') {
+      params.set('skin', 'clean');
+    }
     params.set('pattern', selPattern.value || 'spiral');
     if (chkDaily && chkDaily.checked) {
       params.set('daily', '1');
@@ -101,6 +105,7 @@
         'data-consent="1"'
       );
       if (chkDaily && chkDaily.checked) attrs.push('data-daily="1"');
+      if (selSkin && selSkin.value === 'clean') attrs.push('data-skin="clean"');
       if (widgetMode === 'launcher') attrs.push('data-label="Play"');
       const sponsorText = (inpSponsorText.value || '').trim().slice(0, 40);
       if (sponsorText) attrs.push(`data-sponsor-text="${escapeAttr(sponsorText)}"`);
@@ -150,6 +155,7 @@
     inpDomain,
     selDifficulty,
     selTheme,
+    selSkin,
     selPattern,
     selWidth,
     chkDaily,

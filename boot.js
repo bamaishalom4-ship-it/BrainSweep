@@ -14,6 +14,10 @@
     if (isEmbed) {
       root.setAttribute('data-embed', 'true');
     }
+    const urlSkin = (params.get('skin') || '').toLowerCase();
+    const isClean = urlSkin === 'clean';
+    root.setAttribute('data-skin', isClean ? 'clean' : 'retro');
+    if (isClean) return;
     const urlTheme = (params.get('theme') || '').toLowerCase();
     const saved =
       urlTheme && THEMES[urlTheme]

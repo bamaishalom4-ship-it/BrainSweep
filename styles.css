@@ -3690,3 +3690,304 @@ body.embed-mode .embed-creator-credit {
 body.embed-mode #gameCanvas {
   touch-action: none;
 }
+
+/* =====================================================================
+   PLAN 010: UNIFIED DESIGN TOKENS, CLEAN BRAND SKIN, GAME FEEL & DESKTOP RAIL
+   ===================================================================== */
+
+:root {
+  --bg: var(--bg-color);
+  --fg: var(--primary-text);
+  --accent: var(--accent-color);
+  --accent-contrast: #050200;
+  --accent-hover: color-mix(in srgb, var(--accent) 88%, #ffffff 12%);
+  --accent-disabled: color-mix(in srgb, var(--accent) 42%, transparent);
+  --surface: var(--bg-panel);
+  --radius: 0px;
+  --border-w: 2px;
+  --font-display: var(--font-pixel);
+  --font-body: var(--font-terminal);
+  --scanlines: 1;
+}
+
+/* Clean brand-friendly skin (light default, dark via prefers-color-scheme) */
+:root[data-skin="clean"] {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --fg: #0f172a;
+  --accent: #2563eb;
+  --accent-contrast: #ffffff;
+  --accent-hover: color-mix(in srgb, var(--accent) 88%, #000000 12%);
+  --accent-disabled: color-mix(in srgb, var(--accent) 40%, #94a3b8 60%);
+  --radius: 12px;
+  --border-w: 1px;
+  --font-display: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --scanlines: 0;
+
+  --bg-color: var(--bg) !important;
+  --bg-deep: var(--bg) !important;
+  --bg-panel: var(--surface) !important;
+  --bg-card: var(--surface) !important;
+  --primary-text: var(--fg) !important;
+  --text-main: var(--fg) !important;
+  --text-bright: var(--accent) !important;
+  --text-muted: #475569 !important;
+  --border-color: #cbd5e1 !important;
+  --border-subtle: #e2e8f0 !important;
+  --border-glow: var(--accent) !important;
+  --accent-color: var(--accent) !important;
+  --accent-cyan: var(--accent) !important;
+  --accent-emerald: var(--accent) !important;
+  --accent-amber: var(--accent) !important;
+  --font-pixel: var(--font-display);
+  --font-terminal: var(--font-body);
+}
+
+:root[data-skin="clean"] body,
+:root[data-skin="clean"] .modal-backdrop {
+  background: var(--bg);
+}
+
+:root[data-skin="clean"] .badge-pill {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+:root[data-skin="clean"] .home-highscore-box,
+:root[data-skin="clean"] .home-daily-btn,
+:root[data-skin="clean"] #setupModal .home-options-toggle {
+  background: var(--bg);
+  border-color: var(--border-color);
+  color: var(--fg);
+  border-radius: var(--radius);
+}
+
+:root[data-skin="clean"] .home-highscore-badge {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+:root[data-skin="clean"] .bottom-nav-btn.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="clean"] {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --fg: #f8fafc;
+    --text-muted: #94a3b8;
+    --border-color: #334155;
+    --border-subtle: #334155;
+  }
+}
+
+:root[data-skin="clean"] .crt-scanlines {
+  display: none !important;
+  opacity: var(--scanlines);
+}
+
+:root[data-skin="clean"] .modal-card,
+:root[data-skin="clean"] .top-bar,
+:root[data-skin="clean"] .hud-card,
+:root[data-skin="clean"] .arena-container,
+:root[data-skin="clean"] .arena-overlay-inner,
+:root[data-skin="clean"] .extracted-tray,
+:root[data-skin="clean"] .extraction-frame,
+:root[data-skin="clean"] .desktop-side-card {
+  border-radius: var(--radius);
+  border-width: var(--border-w);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-skin="clean"] .primary-btn {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-radius: var(--radius);
+  border: var(--border-w) solid var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+:root[data-skin="clean"] .primary-btn:hover {
+  background: var(--accent-hover);
+}
+
+:root[data-skin="clean"] .primary-btn:disabled {
+  background: var(--accent-disabled);
+}
+
+:root[data-skin="clean"] .secondary-btn,
+:root[data-skin="clean"] .icon-btn,
+:root[data-skin="clean"] .badge-pill {
+  border-radius: calc(var(--radius) * 0.75);
+  border-width: var(--border-w);
+}
+
+:root[data-skin="clean"] .hud-value,
+:root[data-skin="clean"] #hudNextTarget,
+:root[data-skin="clean"] #hudTimer,
+:root[data-skin="clean"] #hudExtracted {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+/* Plan 010 Step 3: Game Feel — pixel burst, combo counter, decoy shake, timer pulse */
+.extract-burst-particle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: var(--accent-color);
+  pointer-events: none;
+  border-radius: 1px;
+  will-change: transform, opacity;
+  animation: bsBurstOut 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bsBurstOut {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--bx, 0px)), calc(-50% + var(--by, 0px))) scale(0.3);
+  }
+}
+
+.arena-combo-badge {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 8;
+  padding: 4px 10px;
+  background: var(--bg-panel);
+  border: 2px solid var(--accent-color);
+  color: var(--accent-color);
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
+  pointer-events: none;
+  border-radius: var(--radius);
+  animation: bsComboPop 900ms ease-out forwards;
+}
+
+@keyframes bsComboPop {
+  0% { opacity: 0; transform: scale(0.75); }
+  18% { opacity: 1; transform: scale(1.08); }
+  80% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+
+.extraction-frame.decoy-shake {
+  animation: bsDecoyShake 200ms ease-in-out;
+}
+
+@keyframes bsDecoyShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
+}
+
+.timer-card.timer-urgent-pulse {
+  animation: bsTimerPulse 0.75s ease-in-out infinite;
+}
+
+@keyframes bsTimerPulse {
+  0%, 100% { border-color: var(--accent-rose); }
+  50% { border-color: var(--accent-color); }
+}
+
+:root[data-reduced-motion="true"] .extract-burst-particle,
+:root[data-reduced-motion="true"] .arena-combo-badge,
+:root[data-reduced-motion="true"] .extraction-frame.decoy-shake,
+:root[data-reduced-motion="true"] .timer-card.timer-urgent-pulse {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .extract-burst-particle,
+  .arena-combo-badge,
+  .extraction-frame.decoy-shake,
+  .timer-card.timer-urgent-pulse {
+    animation: none !important;
+  }
+}
+
+/* Plan 010 Step 4: Roomier Standalone Desktop Layout (>= 900px only; hidden on mobile & embeds) */
+.desktop-side-rail {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  :root:not([data-embed="true"]) #setupModal.modal-backdrop {
+    gap: 20px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  :root:not([data-embed="true"]) .desktop-side-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 280px;
+    flex-shrink: 0;
+  }
+
+  .desktop-side-card {
+    background: var(--bg-panel);
+    border: 2px solid var(--border-color);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .desktop-side-title {
+    font-family: var(--font-pixel);
+    font-size: 0.62rem;
+    color: var(--accent-color);
+    margin: 0;
+  }
+
+  .desktop-mini-lb {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-family: var(--font-terminal);
+    font-size: 1rem;
+    color: var(--text-main);
+  }
+
+  .desktop-mini-lb li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px dashed var(--border-subtle);
+    padding-bottom: 3px;
+  }
+}
+
+.embed-reward-card {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 2px solid var(--accent-color);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.embed-reward-label {
+  margin: 6px 0 0;
+  font-family: var(--font-terminal);
+  font-size: 1.1rem;
+  color: var(--text-bright);
+}

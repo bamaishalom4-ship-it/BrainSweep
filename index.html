@@ -196,6 +196,9 @@
           <!-- Ghost Trail Spawn Layer (pointer-events: none) -->
           <div class="ghost-layer" id="ghostLayer" aria-hidden="true"></div>
 
+          <!-- Combo Streak Badge (appears at 3+ consecutive extractions) -->
+          <div class="arena-combo-badge" id="arenaComboCounter" aria-hidden="true" hidden></div>
+
           <!-- Floating Feedback Toast inside Arena -->
           <div class="arena-feedback" id="arenaFeedback"></div>
 
@@ -417,6 +420,21 @@
           </div>
         </div>
       </div>
+
+      <!-- Standalone Desktop Companion Rail (>= 900px only; hidden on mobile & embeds) -->
+      <aside class="desktop-side-rail" id="desktopSideRail" aria-label="Daily Streak and Today's Top 5">
+        <div class="desktop-side-card">
+          <h3 class="desktop-side-title">DAILY SWEEP</h3>
+          <div id="desktopSideStreak" style="font-family: var(--font-terminal); font-size: 1.15rem; color: var(--text-main);">🔥 0-day streak</div>
+          <button type="button" class="secondary-btn" id="btnDesktopSideDaily" style="width: 100%; padding: 8px 10px;">PLAY DAILY</button>
+        </div>
+        <div class="desktop-side-card">
+          <h3 class="desktop-side-title">TODAY'S TOP 5</h3>
+          <ol class="desktop-mini-lb" id="desktopMiniLbList">
+            <li><span>No scores yet today</span><span>—</span></li>
+          </ol>
+        </div>
+      </aside>
     </div>
 
     <!-- =====================================================================
