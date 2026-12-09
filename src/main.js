@@ -4,6 +4,32 @@
  * Includes 100% Offline PWA Support, Daily Sweep, Streaks & Survival Sweep Mode
  */
 
+import {
+  getLagosDateString,
+  getPreviousLagosDateString,
+  getDailyPuzzleNumber as getDailyPuzzleNumberBase,
+  hashStringToSeed,
+  mulberry32,
+  createRoundId,
+} from './rng.js';
+import { SoundEngine } from './sound.js';
+import { STORAGE_KEYS, getOrCreatePlayerId } from './storage.js';
+import {
+  ACHIEVEMENTS_LIST,
+  loadAchievementsStorage,
+  saveAchievementsStorage,
+} from './achievements.js';
+import {
+  fetchWithTimeout,
+  upsertLocalLeaderboardMirror,
+  getLocalTop50ForBoard as getLocalTop50ForBoardBase,
+} from './leaderboard.js';
+import {
+  applyEmbedUrlParams as applyEmbedUrlParamsModule,
+  initEmbedAutoResize as initEmbedAutoResizeModule,
+  initEmbedHostCommands as initEmbedHostCommandsModule,
+} from './embed.js';
+
 (() => {
   // --- Central Config (Phase 0) ---
   function getAppConfig() {
@@ -12,13 +38,19 @@
 
   const DEFAULT_LEADERBOARD_API_URL =
     'https://script.google.com/macros/s/AKfycbziXn-4cNUEga8XpnoPAF22gOtCH9cIFaj2HojI1A4Aap_yNzCWkss37ne3U3kEic-A/exec';
-  const USER_STORAGE_KEY = 'brainsweep_user';
-  const LOCAL_LB_FALLBACK_KEY = 'brainsweep_local_lb_mirror_v1';
-  const LOCAL_ROUNDS_FALLBACK_KEY = 'brainsweep_local_rounds_v1';
-  const DAILY_HISTORY_KEY = 'brainsweep_daily_history_v1';
-  const STREAK_STORAGE_KEY = 'brainsweep_streak_v1';
-  const TUTORIAL_SEEN_KEY = 'brainsweep_tutorial_seen_v1';
-  const FIRST_PLAY_KEY = 'brainsweep_first_play_v1';
+  const USER_STORAGE_KEY = STORAGE_KEYS.USER;
+  const DAILY_HISTORY_KEY = STORAGE_KEYS.DAILY_HISTORY;
+  const STREAK_STORAGE_KEY = STORAGE_KEYS.STREAK;
+  const TUTORIAL_SEEN_KEY = STORAGE_KEYS.TUTORIAL_SEEN;
+  const FIRST_PLAY_KEY = STORAGE_KEYS.FIRST_PLAY;
+
+  function getDailyPuzzleNumber(dateKey = getLagosDateString()) {
+    return getDailyPuzzleNumberBase(dateKey, getAppConfig().dailyLaunchDate || '2026-11-22');
+  }
+
+  function getLocalTop50ForBoard(board, difficulty) {
+    return getLocalTop50ForBoardBase(board, difficulty, DIFFICULTIES);
+  }
 
   function getLeaderboardApiUrl() {
     const cfg = getAppConfig();
@@ -55,68 +87,7 @@
     }
   }
 
-  // --- Deterministic PRNG (mulberry32) & Africa/Lagos Date Helpers for Daily Sweep ---
-  function getLagosDateString(dateObj = new Date()) {
-    try {
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Africa/Lagos',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).formatToParts(dateObj);
-      const y = parts.find((p) => p.type === 'year')?.value || '2026';
-      const m = parts.find((p) => p.type === 'month')?.value || '01';
-      const d = parts.find((p) => p.type === 'day')?.value || '01';
-      return `${y}-${m}-${d}`;
-    } catch {
-      const d = new Date(dateObj.getTime() + 60 * 60 * 1000);
-      return d.toISOString().slice(0, 10);
-    }
-  }
-
-  function getPreviousLagosDateString(dateKey) {
-    const [y, m, d] = String(dateKey || getLagosDateString())
-      .split('-')
-      .map((n) => parseInt(n, 10));
-    const utc = Date.UTC(y || 2026, (m || 1) - 1, (d || 1) - 1, 12, 0, 0);
-    return getLagosDateString(new Date(utc));
-  }
-
-  function getDailyPuzzleNumber(dateKey = getLagosDateString()) {
-    const launchStr = (getAppConfig().dailyLaunchDate || '2026-11-22').trim();
-    const parseUtcDay = (str) => {
-      const [y, m, d] = str.split('-').map((n) => parseInt(n, 10));
-      return Date.UTC(y || 2026, (m || 1) - 1, d || 1);
-    };
-    const diffDays = Math.floor((parseUtcDay(dateKey) - parseUtcDay(launchStr)) / 86400000);
-    return Math.max(1, diffDays + 1);
-  }
-
-  function hashStringToSeed(str) {
-    let h = 2166136261 >>> 0;
-    for (let i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return h >>> 0;
-  }
-
-  function mulberry32(seed) {
-    let a = seed >>> 0;
-    return function () {
-      a = (a + 0x6d2b79f5) >>> 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  function createRoundId() {
-    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
-      return window.crypto.randomUUID();
-    }
-    return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  }
+  // RNG and date helpers imported from ./rng.js
 
   // --- 1. Difficulty Progression & Pool Ratios Configuration (Online Mode) ---
   const DIFFICULTIES = {
@@ -182,120 +153,7 @@
   }
   registerServiceWorker();
 
-  // --- Synthesized Web Audio Engine ---
-  class SoundEngine {
-    constructor() {
-      this.ctx = null;
-      this.enabled = true;
-    }
-
-    init() {
-      if (!this.ctx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) this.ctx = new AudioCtx();
-      }
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume();
-      }
-    }
-
-    playGrab() {
-      if (!this.enabled) return;
-      this.init();
-      if (!this.ctx) return;
-
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(320, this.ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(480, this.ctx.currentTime + 0.06);
-
-      gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.06);
-
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start();
-      osc.stop(this.ctx.currentTime + 0.065);
-    }
-
-    playExtract(stepIndex, totalSteps) {
-      if (!this.enabled) return;
-      this.init();
-      if (!this.ctx) return;
-
-      const now = this.ctx.currentTime;
-      const progress = Math.min(1, (stepIndex % 30) / Math.max(1, Math.min(30, totalSteps || 25)));
-      const baseFreq = 380 + progress * 600;
-
-      const osc = this.ctx.createOscillator();
-      const osc2 = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-
-      osc.type = 'triangle';
-      osc2.type = 'sine';
-      osc.frequency.setValueAtTime(baseFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.14);
-
-      osc2.frequency.setValueAtTime(baseFreq * 1.5, now);
-      osc2.frequency.exponentialRampToValueAtTime(baseFreq * 2, now + 0.14);
-
-      gain.gain.setValueAtTime(0.14, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-
-      osc.connect(gain);
-      osc2.connect(gain);
-      gain.connect(this.ctx.destination);
-
-      osc.start(now);
-      osc2.start(now);
-      osc.stop(now + 0.16);
-      osc2.stop(now + 0.16);
-    }
-
-    playError() {
-      if (!this.enabled) return;
-      this.init();
-      if (!this.ctx) return;
-
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(150, now);
-      osc.frequency.linearRampToValueAtTime(110, now + 0.16);
-
-      gain.gain.setValueAtTime(0.11, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.18);
-    }
-
-    playVictory() {
-      if (!this.enabled) return;
-      this.init();
-      if (!this.ctx) return;
-
-      const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((freq, idx) => {
-        const now = this.ctx.currentTime + idx * 0.09;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.15, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.3);
-      });
-    }
-  }
+  // SoundEngine imported from ./sound.js
 
   // --- DOM Elements ---
   const canvas = document.getElementById('gameCanvas');
@@ -3422,202 +3280,7 @@
     }
   }
 
-  // Local mirror helpers for offline/fallback leaderboards
-  function loadLocalLeaderboardMirror() {
-    try {
-      const raw = localStorage.getItem(LOCAL_LB_FALLBACK_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function saveLocalLeaderboardMirror(rows) {
-    try {
-      localStorage.setItem(LOCAL_LB_FALLBACK_KEY, JSON.stringify(rows));
-    } catch {
-      // ignore
-    }
-  }
-
-  function loadLocalRoundsMirror() {
-    try {
-      const raw = localStorage.getItem(LOCAL_ROUNDS_FALLBACK_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function saveLocalRoundsMirror(rounds) {
-    try {
-      localStorage.setItem(LOCAL_ROUNDS_FALLBACK_KEY, JSON.stringify(rounds.slice(-300)));
-    } catch {
-      // ignore
-    }
-  }
-
-  function upsertLocalLeaderboardMirror({
-    username,
-    email,
-    difficulty,
-    sessionScore,
-    timeTakenMs = 60000,
-    isDaily = false,
-    exactTotal,
-  }) {
-    const rows = loadLocalLeaderboardMirror();
-    const normUser = username.trim().toLowerCase();
-    const normEmail = email.trim().toLowerCase();
-    const existing = rows.find((r) => String(r.username).trim().toLowerCase() === normUser);
-    const addScore = Math.max(0, parseInt(sessionScore, 10) || 0);
-    const cleanTimeMs = Math.max(100, parseInt(timeTakenMs, 10) || 60000);
-
-    const cumKey =
-      difficulty === 'medium'
-        ? 'mediumScore'
-        : difficulty === 'hard'
-          ? 'hardScore'
-          : 'easyScore';
-    const bestKey =
-      difficulty === 'medium'
-        ? 'mediumBest'
-        : difficulty === 'hard'
-          ? 'hardBest'
-          : 'easyBest';
-    const timeKey =
-      difficulty === 'medium'
-        ? 'mediumBestTimeMs'
-        : difficulty === 'hard'
-          ? 'hardBestTimeMs'
-          : 'easyBestTimeMs';
-
-    if (addScore > 0) {
-      const rounds = loadLocalRoundsMirror();
-      rounds.push({
-        ts: Date.now(),
-        dateLagos: getLagosDateString(),
-        username: username.trim(),
-        difficulty,
-        isDaily: Boolean(isDaily),
-        score: addScore,
-        timeMs: cleanTimeMs,
-      });
-      saveLocalRoundsMirror(rounds);
-    }
-
-    if (existing) {
-      if (existing.email && existing.email.toLowerCase() !== normEmail) {
-        return {
-          status: 'error',
-          code: 'USERNAME_TAKEN',
-          message: 'Username already taken. Please choose another.',
-        };
-      }
-      const prevTotal = Math.max(0, parseInt(existing[cumKey], 10) || 0);
-      const newTotal =
-        exactTotal !== undefined ? Math.max(0, parseInt(exactTotal, 10) || 0) : prevTotal + addScore;
-      existing[cumKey] = newTotal;
-
-      const prevBest = Math.max(0, parseInt(existing[bestKey], 10) || 0);
-      const prevTime = Math.max(100, parseInt(existing[timeKey], 10) || 60000);
-      if (addScore > prevBest || (addScore === prevBest && addScore > 0 && cleanTimeMs < prevTime)) {
-        existing[bestKey] = addScore;
-        existing[timeKey] = cleanTimeMs;
-      }
-      saveLocalLeaderboardMirror(rows);
-      return { status: 'ok', updated: true, sessionScore: addScore, newTotal };
-    }
-
-    const initialTotal =
-      exactTotal !== undefined ? Math.max(0, parseInt(exactTotal, 10) || 0) : addScore;
-    rows.push({
-      username: username.trim(),
-      email: normEmail,
-      easyScore: difficulty === 'easy' ? initialTotal : 0,
-      mediumScore: difficulty === 'medium' ? initialTotal : 0,
-      hardScore: difficulty === 'hard' ? initialTotal : 0,
-      easyBest: difficulty === 'easy' ? addScore : 0,
-      easyBestTimeMs: difficulty === 'easy' ? cleanTimeMs : 60000,
-      mediumBest: difficulty === 'medium' ? addScore : 0,
-      mediumBestTimeMs: difficulty === 'medium' ? cleanTimeMs : 60000,
-      hardBest: difficulty === 'hard' ? addScore : 0,
-      hardBestTimeMs: difficulty === 'hard' ? cleanTimeMs : 60000,
-    });
-    saveLocalLeaderboardMirror(rows);
-    return { status: 'ok', created: true, sessionScore: addScore, newTotal: initialTotal };
-  }
-
-  function getLocalTop50ForBoard(board, difficulty) {
-    if (board === 'today' || board === 'week') {
-      const rounds = loadLocalRoundsMirror();
-      const todayKey = getLagosDateString();
-      const weekCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
-      const bestByUser = {};
-
-      rounds.forEach((r) => {
-        if (!r || !r.username || r.difficulty !== difficulty || (Number(r.score) || 0) <= 0) return;
-        if (board === 'today' && (!r.isDaily || r.dateLagos !== todayKey)) return;
-        if (board === 'week' && (r.isDaily || Number(r.ts) < weekCutoff)) return;
-
-        const key = String(r.username).trim().toLowerCase();
-        const prev = bestByUser[key];
-        const score = Number(r.score) || 0;
-        const timeMs = Number(r.timeMs) || 60000;
-        if (!prev || score > prev.score || (score === prev.score && timeMs < prev.timeMs)) {
-          bestByUser[key] = { username: r.username, score, timeMs };
-        }
-      });
-
-      return Object.values(bestByUser)
-        .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.timeMs - b.timeMs))
-        .slice(0, 50)
-        .map((r, idx) => ({
-          position: idx + 1,
-          username: r.username,
-          score: r.score,
-          timeMs: r.timeMs,
-        }));
-    }
-
-    const rows = loadLocalLeaderboardMirror();
-    const maxTargets = (DIFFICULTIES[difficulty] && DIFFICULTIES[difficulty].targetCount) || 12;
-    const cumKey =
-      difficulty === 'medium'
-        ? 'mediumScore'
-        : difficulty === 'hard'
-          ? 'hardScore'
-          : 'easyScore';
-    const bestKey =
-      difficulty === 'medium'
-        ? 'mediumBest'
-        : difficulty === 'hard'
-          ? 'hardBest'
-          : 'easyBest';
-    const timeKey =
-      difficulty === 'medium'
-        ? 'mediumBestTimeMs'
-        : difficulty === 'hard'
-          ? 'hardBestTimeMs'
-          : 'easyBestTimeMs';
-
-    return rows
-      .map((r) => {
-        const best =
-          Number(r[bestKey]) || Math.min(maxTargets, Number(r[cumKey]) || 0);
-        const timeMs = Number(r[timeKey]) || 60000;
-        return { username: r.username, score: best, timeMs };
-      })
-      .filter((r) => r.username && r.score > 0)
-      .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.timeMs - b.timeMs))
-      .slice(0, 50)
-      .map((r, idx) => ({
-        position: idx + 1,
-        username: r.username,
-        score: r.score,
-        timeMs: r.timeMs,
-      }));
-  }
+  // Local leaderboard mirror helpers imported from ./leaderboard.js
 
   function applyBackendTotalToUI(diff, newTotal) {
     if (!Number.isFinite(newTotal)) return;
@@ -3646,30 +3309,7 @@
     }
   }
 
-  // Helper: fetch with 8-second timeout (Phase 7)
-  async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      return await fetch(url, { ...options, signal: controller.signal });
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  const PLAYER_ID_STORAGE_KEY = 'brainsweep_player_id_v1';
-  function getOrCreatePlayerId() {
-    try {
-      let pid = localStorage.getItem(PLAYER_ID_STORAGE_KEY);
-      if (!pid) {
-        pid = createRoundId();
-        localStorage.setItem(PLAYER_ID_STORAGE_KEY, pid);
-      }
-      return pid;
-    } catch {
-      return createRoundId();
-    }
-  }
+  // fetchWithTimeout and getOrCreatePlayerId imported from ./leaderboard.js and ./storage.js
 
   // Send POST request to Google Apps Script Web App
   async function postScoreToBackend({
@@ -4212,148 +3852,29 @@
   }
 
   // --- B2B Embed Mode (?embed=true), Sanitized Sponsor Params & Consent Banner ---
-  const COOKIE_CONSENT_STORAGE_KEY = 'brainsweep_cookie_consent_v1';
-
-  function sanitizePlainText(input, maxLen) {
-    return String(input || '')
-      .replace(/[\u0000-\u001F\u007F<>]/g, '')
-      .trim()
-      .slice(0, maxLen);
-  }
-
-  function sanitizeHttpsUrl(input) {
-    const raw = String(input || '').trim();
-    if (!raw) return '';
-    try {
-      const parsed = new URL(raw);
-      if (parsed.protocol === 'https:') {
-        return parsed.toString();
-      }
-    } catch {
-      // invalid URL
-    }
-    return '';
-  }
+  const COOKIE_CONSENT_STORAGE_KEY = STORAGE_KEYS.COOKIE_CONSENT;
 
   function applyEmbedUrlParams() {
-    try {
-      const params = new URLSearchParams(window.location.search || '');
-      const embedParam = params.get('embed');
-      state.isEmbedMode = embedParam === 'true' || embedParam === '1';
-
-      const dailyParam = params.get('daily');
-      if (dailyParam === '1' || dailyParam === 'true') {
-        state.isDailyMode = true;
-      }
-
-      const domainParam = params.get('domain');
-      if (domainParam) {
-        state.publisherDomain = domainParam.trim();
-      }
-
-      const diffParam = (params.get('difficulty') || '').toLowerCase();
-      if (diffParam && DIFFICULTIES[diffParam]) {
-        state.difficulty = diffParam;
-      }
-
-      const patParam = (params.get('pattern') || '').toLowerCase();
-      if (patParam && PATTERN_LABELS[patParam]) {
-        state.pattern = patParam;
-      }
-
-      const themeParam = (params.get('theme') || '').toLowerCase();
-      if (themeParam && COLOR_THEMES[themeParam]) {
-        applyColorTheme(themeParam, false);
-      }
-
-      const inputParam = (params.get('input') || '').toLowerCase();
-      if (inputParam === 'tap') {
-        state.tapMode = true;
-      } else if (inputParam === 'flick') {
-        state.tapMode = false;
-      }
-
-      // Sanitized Sponsor Parameters (Phase 5.3)
-      const rawBrandColor = (params.get('brand_color') || '').trim();
-      const hexCandidate = rawBrandColor.startsWith('#') ? rawBrandColor : `#${rawBrandColor}`;
-      if (rawBrandColor && /^#[0-9a-fA-F]{6}$/.test(hexCandidate)) {
-        state.brandColor = hexCandidate;
-        applyColorTheme(state.theme, false);
-      }
-
-      const safeLogoUrl = sanitizeHttpsUrl(params.get('brand_logo'));
-      const safeSponsorText = sanitizePlainText(
-        params.get('sponsor_text') || params.get('sponsor'),
-        40
-      );
-      if ((safeLogoUrl || safeSponsorText) && embedSponsorBar) {
-        if (safeLogoUrl && embedBrandLogoImg) {
-          embedBrandLogoImg.src = safeLogoUrl;
-          embedBrandLogoImg.hidden = false;
-        }
-        if (safeSponsorText && embedSponsorTextEl) {
-          state.sponsorText = safeSponsorText;
-          embedSponsorTextEl.textContent = safeSponsorText;
-        }
-        embedSponsorBar.hidden = false;
-      }
-
-      const safeCtaText = sanitizePlainText(params.get('cta_text'), 24);
-      const safeCtaUrl = sanitizeHttpsUrl(params.get('cta_url'));
-      if (safeCtaText && safeCtaUrl && btnEmbedSponsorCta && embedSponsorCtaText) {
-        state.ctaText = safeCtaText;
-        state.ctaUrl = safeCtaUrl;
-        btnEmbedSponsorCta.href = safeCtaUrl;
-        embedSponsorCtaText.textContent = safeCtaText;
-      }
-
-      if (state.isEmbedMode) {
-        document.documentElement.setAttribute('data-embed', 'true');
-        document.body.classList.add('embed-mode');
-
-        // Phase 1.6: Show unobtrusive "BrainSweep by MadeByKubo" credit in embeds
-        // unless ?whitelabel=1 is authorized on a domain in allowedEmbedDomains.
-        const embedCreatorCredit = document.getElementById('embedCreatorCredit');
-        const isWhitelabeled =
-          window.BrainSweepAnalytics &&
-          typeof window.BrainSweepAnalytics.isWhitelabelAuthorized === 'function' &&
-          window.BrainSweepAnalytics.isWhitelabelAuthorized();
-        if (embedCreatorCredit) {
-          embedCreatorCredit.hidden = Boolean(isWhitelabeled);
-        }
-
-        // Domain license check (Phase 4)
-        if (
-          window.BrainSweepAnalytics &&
-          typeof window.BrainSweepAnalytics.checkEmbedDomainLicense === 'function'
-        ) {
-          const license = window.BrainSweepAnalytics.checkEmbedDomainLicense();
-          state.embedLicensed = Boolean(license.allowed);
-          if (!state.embedLicensed && unlicensedEmbedOverlay) {
-            if (unlicensedSiteLink && getAppConfig().siteUrl) {
-              unlicensedSiteLink.href = getAppConfig().siteUrl;
-            }
-            closeAllOverlayModals();
-            unlicensedEmbedOverlay.hidden = false;
-          }
-        }
-
-        trackEvent('embed_load', {
-          difficulty: state.difficulty,
-          pattern: state.pattern,
-          theme: state.theme,
-          is_daily: state.isDailyMode,
-        });
-        postEmbedEvent('ready', {
-          difficulty: state.difficulty,
-          pattern: state.pattern,
-          theme: state.theme,
-          isDaily: state.isDailyMode,
-        });
-      }
-    } catch {
-      // ignore URL parsing errors
-    }
+    applyEmbedUrlParamsModule({
+      state,
+      DIFFICULTIES,
+      PATTERN_LABELS,
+      COLOR_THEMES,
+      applyColorTheme,
+      closeAllOverlayModals,
+      getAppConfig,
+      trackEvent,
+      postEmbedEvent,
+      elements: {
+        embedSponsorBar,
+        embedBrandLogoImg,
+        embedSponsorTextEl,
+        btnEmbedSponsorCta,
+        embedSponsorCtaText,
+        unlicensedEmbedOverlay,
+        unlicensedSiteLink,
+      },
+    });
   }
 
   function initCookieConsentBanner() {
@@ -4760,8 +4281,6 @@
   }
 
   // --- Achievements System (15 Achievements + Progress Bars + Unlock Toasts) ---
-  const ACHIEVEMENTS_STORAGE_KEY = 'brainsweep_achievements_v1';
-
   const btnOpenAchievements = document.getElementById('btnOpenAchievements');
   const achievementsModal = document.getElementById('achievementsModal');
   const btnCloseAchievements = document.getElementById('btnCloseAchievements');
@@ -4769,227 +4288,6 @@
   const achievementsCountBadge = document.getElementById('achievementsCountBadge');
   const achievementToast = document.getElementById('achievementToast');
   const achievementToastText = document.getElementById('achievementToastText');
-
-  const ACHIEVEMENTS_LIST = [
-    // Milestones (Games Played)
-    {
-      id: 'initiate',
-      title: 'INITIATE',
-      description: 'Complete your first game.',
-      icon: '⚡',
-      unlocked: false,
-      target: 1,
-      showProgress: true,
-      getCurrent: (ctx) => ctx.totalGames,
-    },
-    {
-      id: 'warming_up',
-      title: 'WARMING UP',
-      description: 'Play 10 games.',
-      icon: '🔥',
-      unlocked: false,
-      target: 10,
-      showProgress: true,
-      getCurrent: (ctx) => ctx.totalGames,
-    },
-    {
-      id: 'dedicated',
-      title: 'DEDICATED',
-      description: 'Play 50 games.',
-      icon: '🎖️',
-      unlocked: false,
-      target: 50,
-      showProgress: true,
-      getCurrent: (ctx) => ctx.totalGames,
-    },
-    {
-      id: 'brainiac',
-      title: 'BRAINIAC',
-      description: 'Play 100 games.',
-      icon: '🧠',
-      unlocked: false,
-      target: 100,
-      showProgress: true,
-      getCurrent: (ctx) => ctx.totalGames,
-    },
-    {
-      id: 'cognitive_athlete',
-      title: 'SWEEP LEGEND',
-      description: 'Play 500 games.',
-      icon: '👑',
-      unlocked: false,
-      target: 500,
-      showProgress: true,
-      getCurrent: (ctx) => ctx.totalGames,
-    },
-
-    // Extraction & Score
-    {
-      id: 'first_blood',
-      title: 'FIRST BLOOD',
-      description: 'Extract your first number.',
-      icon: '🎯',
-      unlocked: false,
-      target: 1,
-      showProgress: true,
-      getCurrent: (ctx) => ctx.totalExtracted,
-    },
-    {
-      id: 'digit_destroyer',
-      title: 'DIGIT DESTROYER',
-      description: 'Extract 1,000 numbers in total.',
-      icon: '💥',
-      unlocked: false,
-      target: 1000,
-      showProgress: true,
-      getCurrent: (ctx) => ctx.totalExtracted,
-    },
-    {
-      id: 'the_cleaner',
-      title: 'THE CLEANER',
-      description: 'Extract 20 numbers in a single round.',
-      icon: '🧹',
-      unlocked: false,
-      target: 20,
-      showProgress: true,
-      getCurrent: (ctx) => ctx.maxSingleRoundExtracted,
-    },
-    {
-      id: 'max_capacity',
-      title: 'MAX CAPACITY',
-      description: 'Extract 25 numbers in a single round (Requires Hard mode).',
-      icon: '🚀',
-      unlocked: false,
-      target: 25,
-      showProgress: true,
-      getCurrent: (ctx) => ctx.maxHardRoundExtracted,
-    },
-
-    // Speed & Precision
-    {
-      id: 'quick_draw',
-      title: 'QUICK DRAW',
-      description: 'Finish a game with more than 15 seconds remaining.',
-      icon: '⏱️',
-      unlocked: false,
-      target: 1,
-      showProgress: false,
-      getCurrent: (ctx) => (ctx.bestTimeRemaining > 15 ? 1 : 0),
-    },
-    {
-      id: 'speed_demon',
-      title: 'SPEED DEMON',
-      description: 'Finish a game with more than 30 seconds remaining.',
-      icon: '☄️',
-      unlocked: false,
-      target: 1,
-      showProgress: false,
-      getCurrent: (ctx) => (ctx.bestTimeRemaining > 30 ? 1 : 0),
-    },
-    {
-      id: 'flawless',
-      title: 'FLAWLESS',
-      description: 'Achieve a Perfect Run (extract all targets) on Easy mode.',
-      icon: '💎',
-      unlocked: false,
-      target: 1,
-      showProgress: false,
-      getCurrent: (ctx) => (ctx.easyPerfectRuns >= 1 ? 1 : 0),
-    },
-    {
-      id: 'unstoppable',
-      title: 'UNSTOPPABLE',
-      description: 'Achieve a Perfect Run on Hard mode.',
-      icon: '🛡️',
-      unlocked: false,
-      target: 1,
-      showProgress: false,
-      getCurrent: (ctx) => (ctx.hardPerfectRuns >= 1 ? 1 : 0),
-    },
-
-    // Special Modes
-    {
-      id: 'memory_master',
-      title: 'MEMORY MASTER',
-      description: 'Score at least 10 points with "Working Memory Mode" enabled.',
-      icon: '👁️',
-      unlocked: false,
-      target: 10,
-      showProgress: true,
-      getCurrent: (ctx) => ctx.bestMemoryModeScore,
-    },
-    {
-      id: 'chaos_agent',
-      title: 'CHAOS AGENT',
-      description: 'Play a game using the "Hybrid Chaos" trajectory pattern.',
-      icon: '🔀',
-      unlocked: false,
-      target: 1,
-      showProgress: false,
-      getCurrent: (ctx) => (ctx.playedHybridChaos ? 1 : 0),
-    },
-
-    // Daily Streaks (Phase 6.4)
-    {
-      id: 'streak_3',
-      title: '3-DAY STREAK',
-      description: 'Complete Daily Sweep 3 days in a row.',
-      icon: '🔥',
-      unlocked: false,
-      target: 3,
-      showProgress: true,
-      getCurrent: (ctx) => ctx.longestDailyStreak,
-    },
-    {
-      id: 'streak_7',
-      title: '7-DAY STREAK',
-      description: 'Complete Daily Sweep 7 days in a row.',
-      icon: '🌟',
-      unlocked: false,
-      target: 7,
-      showProgress: true,
-      getCurrent: (ctx) => ctx.longestDailyStreak,
-    },
-  ];
-
-  function loadAchievementsStorage() {
-    try {
-      const raw = localStorage.getItem(ACHIEVEMENTS_STORAGE_KEY);
-      if (!raw) {
-        return {
-          unlockedIds: {},
-          maxSingleRoundExtracted: 0,
-          maxHardRoundExtracted: 0,
-          bestMemoryModeScore: 0,
-          playedHybridChaos: false,
-        };
-      }
-      const parsed = JSON.parse(raw);
-      return {
-        unlockedIds: (parsed && parsed.unlockedIds) || {},
-        maxSingleRoundExtracted: Number(parsed && parsed.maxSingleRoundExtracted) || 0,
-        maxHardRoundExtracted: Number(parsed && parsed.maxHardRoundExtracted) || 0,
-        bestMemoryModeScore: Number(parsed && parsed.bestMemoryModeScore) || 0,
-        playedHybridChaos: Boolean(parsed && parsed.playedHybridChaos),
-      };
-    } catch {
-      return {
-        unlockedIds: {},
-        maxSingleRoundExtracted: 0,
-        maxHardRoundExtracted: 0,
-        bestMemoryModeScore: 0,
-        playedHybridChaos: false,
-      };
-    }
-  }
-
-  function saveAchievementsStorage(data) {
-    try {
-      localStorage.setItem(ACHIEVEMENTS_STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // ignore storage errors
-    }
-  }
 
   function buildAchievementContext(storedMeta) {
     const easyStats = loadDifficultyStats('easy');
@@ -5232,154 +4530,20 @@
   }
 
   function initEmbedAutoResize() {
-    if (!state.isEmbedMode) return;
-    try {
-      const params = new URLSearchParams(window.location.search || '');
-      const ar = params.get('autoresize');
-      if (ar !== '1' && ar !== 'true') return;
-      const shell = document.querySelector('.app-shell');
-      if (!shell) return;
-
-      let rafPending = false;
-      let lastReportedHeight = 0;
-
-      const reportHeight = () => {
-        rafPending = false;
-        try {
-          const h = Math.ceil(shell.getBoundingClientRect().height);
-          if (h > 0 && h !== lastReportedHeight) {
-            lastReportedHeight = h;
-            postEmbedEvent('resize', { height: h });
-          }
-        } catch {
-          // ignore measurement errors
-        }
-      };
-
-      const scheduleReport = () => {
-        if (rafPending) return;
-        rafPending = true;
-        requestAnimationFrame(reportHeight);
-      };
-
-      if (typeof ResizeObserver === 'function') {
-        const ro = new ResizeObserver(scheduleReport);
-        ro.observe(shell);
-      }
-      window.addEventListener('resize', scheduleReport);
-      scheduleReport();
-    } catch {
-      // ignore autoresize init errors
-    }
+    initEmbedAutoResizeModule({ state, postEmbedEvent });
   }
 
   function initEmbedHostCommands() {
-    if (!state.isEmbedMode) return;
-    window.addEventListener('message', (event) => {
-      try {
-        if (event.source !== window.parent) return;
-        const data = event.data;
-        if (!data || typeof data !== 'object' || data.source !== 'brainsweep-host') return;
-
-        const trustedHost =
-          window.BrainSweepAnalytics &&
-          typeof window.BrainSweepAnalytics.getTrustedEmbedHost === 'function'
-            ? window.BrainSweepAnalytics.getTrustedEmbedHost()
-            : '';
-
-        if (trustedHost) {
-          let originHost = '';
-          try {
-            originHost = new URL(event.origin).hostname.toLowerCase().replace(/^www\./, '');
-          } catch {
-            return;
-          }
-          if (originHost !== trustedHost) return;
-        }
-
-        const cmdType = typeof data.type === 'string' ? data.type : '';
-        if (!cmdType) return;
-
-        if (cmdType === 'get_state') {
-          postEmbedEvent('state', {
-            status: state.status,
-            difficulty: state.difficulty,
-            theme: state.theme,
-            isDaily: state.isDailyMode,
-          });
-          return;
-        }
-
-        if (cmdType === 'pause') {
-          if (state.status === 'playing') {
-            pauseGameWithOverlay();
-            postEmbedEvent('ack', { type: 'pause', ok: true });
-          } else {
-            postEmbedEvent('ack', { type: 'pause', ok: false });
-          }
-          return;
-        }
-
-        if (cmdType === 'resume') {
-          if (state.status === 'paused') {
-            hideArenaOverlays();
-            state.status = 'playing';
-            state.lastFrameTime = performance.now();
-            postEmbedEvent('ack', { type: 'resume', ok: true });
-          } else {
-            postEmbedEvent('ack', { type: 'resume', ok: false });
-          }
-          return;
-        }
-
-        if (cmdType === 'start') {
-          if (!state.embedLicensed) {
-            postEmbedEvent('ack', { type: 'start', ok: false });
-            return;
-          }
-          prepareArenaWithTapOverlay({ daily: false, mode: 'embed' });
-          postEmbedEvent('ack', { type: 'start', ok: true });
-          return;
-        }
-
-        if (cmdType === 'start_daily') {
-          if (!state.embedLicensed) {
-            postEmbedEvent('ack', { type: 'start_daily', ok: false });
-            return;
-          }
-          prepareArenaWithTapOverlay({ daily: true, mode: 'embed' });
-          postEmbedEvent('ack', { type: 'start_daily', ok: true });
-          return;
-        }
-
-        if (cmdType === 'set_theme') {
-          const val = typeof data.value === 'string' ? data.value.trim().toLowerCase() : '';
-          if (val && Object.prototype.hasOwnProperty.call(COLOR_THEMES, val)) {
-            applyColorTheme(val, false);
-            syncSettingsUI();
-            postEmbedEvent('ack', { type: 'set_theme', ok: true });
-          } else {
-            postEmbedEvent('ack', { type: 'set_theme', ok: false });
-          }
-          return;
-        }
-
-        if (cmdType === 'set_difficulty') {
-          const val = typeof data.value === 'string' ? data.value.trim().toLowerCase() : '';
-          if (val && Object.prototype.hasOwnProperty.call(DIFFICULTIES, val)) {
-            state.difficulty = val;
-            syncSettingsUI();
-            if (state.status === 'ready') {
-              prepareArenaWithTapOverlay({ daily: state.isDailyMode, mode: 'embed' });
-            }
-            postEmbedEvent('ack', { type: 'set_difficulty', ok: true });
-          } else {
-            postEmbedEvent('ack', { type: 'set_difficulty', ok: false });
-          }
-        }
-      } catch {
-        // ignore malformed host messages
-      }
+    initEmbedHostCommandsModule({
+      state,
+      COLOR_THEMES,
+      DIFFICULTIES,
+      applyColorTheme,
+      syncSettingsUI,
+      pauseGameWithOverlay,
+      hideArenaOverlays,
+      prepareArenaWithTapOverlay,
+      postEmbedEvent,
     });
   }
 

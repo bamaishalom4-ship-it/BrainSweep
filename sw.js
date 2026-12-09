@@ -10,7 +10,7 @@ const CORE_ASSETS = [
   './styles.css',
   './config.js',
   './analytics.js',
-  './game.js',
+  './src/main.js',
   './widget.js',
   './manifest.json',
   './icon.svg',
