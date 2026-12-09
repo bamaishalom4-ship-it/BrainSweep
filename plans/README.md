@@ -16,7 +16,7 @@ Goal: turn BrainSweep into a paid engagement and retention widget for blogs, web
 | 006 | Publisher analytics, dashboard and monthly reports | P2 | L | 004, 005 | DONE |
 | 007 | Publisher rewards and host-scoped leaderboards | P1 | L | 004, 005 | DONE |
 | 008 | Billing and plan management (Paystack, optional Stripe) | P2 | L | 004, 006 | BLOCKED (Step 1 done; awaiting Pro/Business NGN prices for Step 2) |
-| 009 | Share cards, install prompt, opt-in reminders | P2 | M | 003, 005 | TODO |
+| 009 | Share cards, install prompt, opt-in reminders | P2 | M | 003, 005 | DONE |
 | 010 | Clean brand skin, game feel, roomier desktop layout | P2 | M | 002, 003 | TODO |
 
 Status values: TODO, IN PROGRESS, DONE, BLOCKED (reason), REJECTED (reason).

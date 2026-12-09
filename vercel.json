@@ -1,6 +1,9 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "crons": [
+    { "path": "/api/push/cron", "schedule": "0 * * * *" }
+  ],
   "rewrites": [
     { "source": "/embed", "destination": "/api/embed" },
     { "source": "/privacy-policy", "destination": "/privacy-policy/index.html" },

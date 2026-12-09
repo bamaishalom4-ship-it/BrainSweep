@@ -22,4 +22,6 @@ window.BRAINSWEEP_CONFIG = {
     enabled: true,
   },
   allowedEmbedDomains: [], // Empty = allow all; non-empty = enforce allow-list via referrer/ancestorOrigins
+  vapidPublicKey: '', // Optional Web Push VAPID public key (set alongside VAPID_PRIVATE_KEY in Vercel)
+  streakFreezeEnabled: false, // Plan 009 Step 4: Optional streak freeze (off by default)
 };

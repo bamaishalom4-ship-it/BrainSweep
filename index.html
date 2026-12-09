@@ -520,6 +520,7 @@
               <li>• <strong>HARD:</strong> Up to 25 points per round (−2.0s decoy penalty)</li>
             </ul>
             <p>Play the seeded <strong>Daily Sweep</strong> every day to build your 🔥 streak and compete on the Today, This Week, and All-Time Best leaderboards!</p>
+            <p class="help-disclaimer-note">Optional Streak Freeze (when enabled): 1 missed day every 7 days is forgiven without resetting your streak.</p>
           </div>
 
           <div class="info-block">
@@ -684,6 +685,22 @@
               </div>
             </div>
             <span class="settings-value-badge off" id="settingTapModeValue">OFF</span>
+          </button>
+
+          <!-- 6c. Daily Reminder Opt-in Toggle (Plan 009 Step 3) -->
+          <button type="button" class="settings-row-btn" id="btnSettingDailyReminder">
+            <div class="settings-row-left">
+              <div class="settings-icon-box" id="settingDailyReminderIconBox">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+              </div>
+              <div class="settings-row-text">
+                <span class="settings-row-title">Daily reminder</span>
+              </div>
+            </div>
+            <span class="settings-value-badge off" id="settingDailyReminderValue">OFF</span>
           </button>
 
           <!-- 7. Replay Interactive Tutorial -->
@@ -924,6 +941,10 @@
             <span class="badge-pill">REWARD UNLOCKED</span>
             <p class="embed-reward-label" id="embedRewardLabel"></p>
           </div>
+
+          <button type="button" class="secondary-btn" id="btnInstallAppResult" hidden>
+            INSTALL APP
+          </button>
 
           <a
             href="#"
@@ -1254,6 +1275,15 @@
       <button type="button" class="ios-install-close" id="btnCloseIosBanner" title="Dismiss install prompt" aria-label="Dismiss install prompt">
         ✕
       </button>
+    </div>
+
+    <!-- Gentle In-Game Daily Streak Reminder Banner (Opt-in, Standalone Only) -->
+    <div class="cookie-consent-banner" id="dailyReminderBanner" role="status" aria-live="polite" hidden>
+      <span class="cookie-consent-text" id="dailyReminderText">Keep your Daily Sweep streak going today!</span>
+      <div class="cookie-consent-actions">
+        <button type="button" class="cookie-accept-btn" id="btnPlayDailyReminder">PLAY DAILY</button>
+        <button type="button" class="cookie-decline-btn" id="btnDismissDailyReminder">DISMISS</button>
+      </div>
     </div>
 
     <!-- Honest LocalStorage & Consent-Gated Analytics Banner (Phase 2) -->

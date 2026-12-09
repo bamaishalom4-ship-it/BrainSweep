@@ -29,6 +29,11 @@ import {
   initEmbedAutoResize as initEmbedAutoResizeModule,
   initEmbedHostCommands as initEmbedHostCommandsModule,
 } from './embed.js';
+import { renderShareCardBlob } from './shareCard.js';
+import {
+  shouldShowInstallPrompt,
+  shouldShowLocalDailyReminder,
+} from './retention.js';
 
 (() => {
   // --- Central Config (Phase 0) ---
@@ -250,6 +255,8 @@ import {
     ctaUrl: '',
     quickFlick: true,
     tapMode: false,
+    dailyReminder: false,
+    completedRoundsSession: 0,
     memoryMode: false,
     largeNumbers: false,
     reducedMotion: false,
@@ -2196,6 +2203,42 @@ import {
       btnShareResult.hidden = shareScore <= 0;
     }
 
+    // Plan 009 Step 2: Smart install prompt (only after 2nd round, never in embed, 14-day cooldown)
+    state.completedRoundsSession += 1;
+    let totalCompletedStored = state.completedRoundsSession;
+    try {
+      const prev = parseInt(localStorage.getItem('brainsweep_completed_rounds_v1') || '0', 10) || 0;
+      totalCompletedStored = prev + 1;
+      localStorage.setItem('brainsweep_completed_rounds_v1', String(totalCompletedStored));
+    } catch {
+      // ignore storage errors
+    }
+    const btnInstallAppResult = document.getElementById('btnInstallAppResult');
+    if (btnInstallAppResult) {
+      let lastShownTs = 0;
+      try {
+        lastShownTs = parseInt(localStorage.getItem('brainsweep_install_prompt_ts_v1') || '0', 10) || 0;
+      } catch {
+        lastShownTs = 0;
+      }
+      const canShowInstall = shouldShowInstallPrompt({
+        completedRounds: totalCompletedStored,
+        isEmbedMode: state.isEmbedMode,
+        lastShownTs,
+        nowMs: Date.now(),
+        hasDeferredPrompt: Boolean(deferredInstallPrompt),
+      });
+      btnInstallAppResult.hidden = !canShowInstall;
+      if (canShowInstall) {
+        try {
+          localStorage.setItem('brainsweep_install_prompt_ts_v1', String(Date.now()));
+        } catch {
+          // ignore
+        }
+        trackEvent('install_prompt_shown', { completed_rounds: totalCompletedStored });
+      }
+    }
+
     if (btnEmbedSponsorCta) {
       btnEmbedSponsorCta.hidden = !(state.ctaUrl && state.ctaText);
     }
@@ -2419,6 +2462,7 @@ import {
   const btnSettingLargeNumbers = document.getElementById('btnSettingLargeNumbers');
   const btnSettingReducedMotion = document.getElementById('btnSettingReducedMotion');
   const btnSettingTapMode = document.getElementById('btnSettingTapMode');
+  const btnSettingDailyReminder = document.getElementById('btnSettingDailyReminder');
 
   const settingSoundIconBox = document.getElementById('settingSoundIconBox');
   const settingSoundSvgOn = document.getElementById('settingSoundSvgOn');
@@ -2433,6 +2477,9 @@ import {
   const settingReducedMotionIconBox = document.getElementById('settingReducedMotionIconBox');
   const settingTapModeValue = document.getElementById('settingTapModeValue');
   const settingTapModeIconBox = document.getElementById('settingTapModeIconBox');
+  const settingDailyReminderValue = document.getElementById('settingDailyReminderValue');
+  const settingDailyReminderIconBox = document.getElementById('settingDailyReminderIconBox');
+  let deferredInstallPrompt = null;
   const homeStartDiffLabel = document.getElementById('homeStartDiffLabel');
 
   // --- Accessible Modal Management (inert + aria-hidden + focus trap/restore) ---
@@ -2550,6 +2597,9 @@ import {
           if (typeof parsed.tapMode === 'boolean') {
             state.tapMode = parsed.tapMode;
           }
+          if (typeof parsed.dailyReminder === 'boolean') {
+            state.dailyReminder = parsed.dailyReminder;
+          }
         }
       }
     } catch {
@@ -2569,6 +2619,7 @@ import {
         largeNumbers: state.largeNumbers,
         reducedMotion: state.reducedMotion,
         tapMode: state.tapMode,
+        dailyReminder: state.dailyReminder,
       };
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
     } catch {
@@ -2614,6 +2665,13 @@ import {
     }
     if (settingTapModeIconBox) {
       settingTapModeIconBox.classList.toggle('muted', !state.tapMode);
+    }
+    if (settingDailyReminderValue) {
+      settingDailyReminderValue.textContent = state.dailyReminder ? 'ON' : 'OFF';
+      settingDailyReminderValue.classList.toggle('off', !state.dailyReminder);
+    }
+    if (settingDailyReminderIconBox) {
+      settingDailyReminderIconBox.classList.toggle('muted', !state.dailyReminder);
     }
 
     // 3. Sync Difficulty, Trajectory & Theme UI
@@ -2926,6 +2984,135 @@ import {
     });
   }
 
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const out = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; i++) out[i] = rawData.charCodeAt(i);
+    return out;
+  }
+
+  async function syncWebPushSubscription(enable) {
+    if (state.isEmbedMode) return;
+    const cfg = getAppConfig();
+    const apiBase = typeof cfg.apiBase === 'string' ? cfg.apiBase.replace(/\/$/, '') : '';
+    const vapidPublicKey = typeof cfg.vapidPublicKey === 'string' ? cfg.vapidPublicKey.trim() : '';
+
+    if (!enable) {
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+          if (sub) await sub.unsubscribe();
+        }
+        await fetch(`${apiBase}/api/push/subscribe`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ playerId: getOrCreatePlayerId() }),
+        });
+      } catch {
+        // ignore unsubscribe errors
+      }
+      return;
+    }
+
+    // Only request permission AFTER the player explicitly enables Daily reminder
+    if (!vapidPublicKey || !('Notification' in window) || !('serviceWorker' in navigator)) return;
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') return;
+      const reg = await navigator.serviceWorker.ready;
+      if (!reg || !reg.pushManager) return;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      });
+      await fetch(`${apiBase}/api/push/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playerId: getOrCreatePlayerId(),
+          subscription: sub.toJSON(),
+          preferredHour: 18,
+        }),
+      });
+    } catch {
+      // ignore push errors; local in-game reminder still works
+    }
+  }
+
+  if (btnSettingDailyReminder) {
+    btnSettingDailyReminder.addEventListener('click', () => {
+      state.dailyReminder = !state.dailyReminder;
+      savePersistedSettings();
+      syncSettingsUI();
+      syncWebPushSubscription(state.dailyReminder);
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    if (state.isEmbedMode) return;
+    e.preventDefault();
+    deferredInstallPrompt = e;
+  });
+
+  const btnInstallAppResultEl = document.getElementById('btnInstallAppResult');
+  if (btnInstallAppResultEl) {
+    btnInstallAppResultEl.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          trackEvent('install_accepted', {});
+        }
+      } catch {
+        // ignore prompt errors
+      } finally {
+        deferredInstallPrompt = null;
+        btnInstallAppResultEl.hidden = true;
+      }
+    });
+  }
+
+  function maybeShowLocalDailyReminder() {
+    const banner = document.getElementById('dailyReminderBanner');
+    if (!banner) return;
+    const params = new URLSearchParams(window.location.search || '');
+    const hostRemindersAllowed =
+      params.get('reminders') === '1' && Boolean(state.entitlement && state.entitlement.features);
+    const activeStreak = getActiveStreakCount();
+    const todayKey = getLagosDateString();
+    const history = loadDailyHistory();
+    const playedDailyToday = Boolean(history && history[todayKey]);
+
+    const show = shouldShowLocalDailyReminder({
+      reminderEnabled: state.dailyReminder,
+      isEmbedMode: state.isEmbedMode,
+      hostRemindersAllowed,
+      activeStreak,
+      playedDailyToday,
+    });
+    banner.hidden = !show;
+  }
+
+  const btnPlayDailyReminder = document.getElementById('btnPlayDailyReminder');
+  if (btnPlayDailyReminder) {
+    btnPlayDailyReminder.addEventListener('click', () => {
+      const banner = document.getElementById('dailyReminderBanner');
+      if (banner) banner.hidden = true;
+      startGame({ daily: true });
+    });
+  }
+  const btnDismissDailyReminder = document.getElementById('btnDismissDailyReminder');
+  if (btnDismissDailyReminder) {
+    btnDismissDailyReminder.addEventListener('click', () => {
+      const banner = document.getElementById('dailyReminderBanner');
+      if (banner) banner.hidden = true;
+    });
+  }
+
   if (themeGrid) {
     themeGrid.addEventListener('click', (e) => {
       const chip = e.target.closest('.theme-chip');
@@ -3056,6 +3243,52 @@ import {
       });
 
       const originalLabel = btnShareResult.textContent;
+      const summary = state.lastResultSummary || {};
+      const siteUrl = getAppConfig().siteUrl || 'https://brainsweep-tau.vercel.app';
+
+      // Plan 009 Step 1: 1080x1080 PNG Share Card (files share -> PNG download -> text fallback)
+      try {
+        const pngBlob = await renderShareCardBlob({
+          score: summary.score ?? 0,
+          targetCount: summary.targetCount ?? state.targetCount,
+          difficultyLabel: summary.diffLabel || state.difficulty,
+          isDaily: summary.mode === 'daily',
+          dailyNum: summary.dailyNum || 1,
+          streak: summary.streak || 0,
+          siteUrl,
+          themeColors: getActiveThemeColors(),
+        });
+
+        if (pngBlob) {
+          const cardFile = new File([pngBlob], 'brainsweep-result.png', { type: 'image/png' });
+          if (
+            navigator.share &&
+            typeof navigator.canShare === 'function' &&
+            navigator.canShare({ files: [cardFile] })
+          ) {
+            try {
+              await navigator.share({
+                files: [cardFile],
+                text: shareText,
+                url: siteUrl,
+              });
+              return;
+            } catch (err) {
+              if (err && err.name === 'AbortError') return;
+            }
+          } else if (!navigator.share) {
+            const url = URL.createObjectURL(pngBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'brainsweep-result.png';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }
+        }
+      } catch {
+        // Fall through to text share / clipboard
+      }
+
       if (navigator.share) {
         try {
           await navigator.share({
@@ -4646,6 +4879,7 @@ import {
   syncNetworkModeUI();
   syncSettingsUI();
   syncDailyAndStreakUI();
+  maybeShowLocalDailyReminder();
   checkAchievements({ notify: false });
   resizeCanvas();
   createNodes();

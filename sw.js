@@ -121,3 +121,46 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+// Plan 009 Step 3b: Optional Web Push daily reminder listener
+self.addEventListener('push', (event) => {
+  let data = {
+    title: 'BrainSweep Daily Sweep',
+    body: 'Today’s 60-second Daily Sweep is ready. Turn off reminders anytime in Settings.',
+    url: '/?daily=1',
+  };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === 'object') {
+        data = { ...data, ...parsed };
+      }
+    }
+  } catch {
+    // ignore malformed push payloads
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: './icon-192.png',
+      badge: './icon-192.png',
+      data: { url: data.url || '/?daily=1' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if ('focus' in client) {
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(targetUrl);
+    })
+  );
+});

@@ -152,3 +152,15 @@ create table if not exists billing_events (
   event_type text not null,
   processed_at timestamptz not null default now()
 );
+
+-- Plan 009 Step 3b: Optional Web Push reminder subscriptions
+
+create table if not exists push_subscriptions (
+  player_id text primary key,
+  endpoint text unique not null,
+  p256dh text not null,
+  auth text not null,
+  preferred_hour int not null default 18 check (preferred_hour >= 0 and preferred_hour <= 23),
+  last_sent_day date null,
+  created_at timestamptz not null default now()
+);
