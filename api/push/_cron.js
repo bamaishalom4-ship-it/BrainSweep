@@ -42,7 +42,7 @@ export default async function handler(req, res) {
     const due = await sql`
       select ps.player_id, ps.endpoint, ps.p256dh, ps.auth
       from push_subscriptions ps
-      where ps.preferred_hour = ${lagosHour}
+      where ps.preferred_hour <= ${lagosHour}
         and (ps.last_sent_day is null or ps.last_sent_day < ${todayKey}::date)
         and not exists (
           select 1 from rounds r

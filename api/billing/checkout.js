@@ -11,7 +11,7 @@ export default async function handler(req, res) {
 
   const secretKey = process.env.PAYSTACK_SECRET_KEY;
   if (!secretKey) {
-    res.status(500).json({ error: 'paystack_not_configured' });
+    res.status(503).json({ error: 'paystack_not_configured' });
     return;
   }
 

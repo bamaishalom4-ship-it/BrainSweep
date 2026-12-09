@@ -95,7 +95,13 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.authorizationUrl) {
-          showError('Could not initialize Paystack checkout right now. Your Free key remains active.');
+          if (data && data.error === 'paystack_not_configured') {
+            showError(
+              'Online Paystack checkout is activating soon. Your Free key is active now — email madebykubo@gmail.com to activate Pro or Business.'
+            );
+          } else {
+            showError('Could not initialize Paystack checkout right now. Your Free key remains active.');
+          }
           return;
         }
         window.location.href = data.authorizationUrl;
