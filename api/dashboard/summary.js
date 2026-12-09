@@ -2,6 +2,7 @@ import { getSql } from '../_db.js';
 import { getPlanEntitlement } from '../_licensing.js';
 import { getLagosDateKeyServer } from '../_rounds.js';
 import { hashDashboardToken, buildDashboardSummary } from '../_analytics.js';
+import { computeMonthlyUsageStatus } from '../_billing.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -53,7 +54,8 @@ export default async function handler(req, res) {
       return;
     }
 
-    const [eventRows, roundRows, uniqueRows] = await Promise.all([
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const [eventRows, roundRows, uniqueRows, monthPlayRows] = await Promise.all([
       sql`
         select day::text as day, type, sum(count)::int as count
         from events
@@ -81,10 +83,21 @@ export default async function handler(req, res) {
         group by day
         order by day asc
       `,
+      sql`
+        select coalesce(sum(count), 0)::int as month_plays
+        from events
+        where publisher_id = ${pubRow.publisher_id}
+          and type = 'game_start'
+          and day >= ${monthStart}::date
+      `,
     ]);
 
     const summary = buildDashboardSummary(eventRows, roundRows, uniqueRows);
     const ent = getPlanEntitlement(pubRow.plan);
+    const usage = computeMonthlyUsageStatus(
+      monthPlayRows[0] ? monthPlayRows[0].month_plays : 0,
+      ent.monthlyPlays
+    );
 
     res.status(200).json({
       publisher: {
@@ -93,6 +106,7 @@ export default async function handler(req, res) {
         plan: pubRow.plan,
         monthlyPlayLimit: ent.monthlyPlays,
       },
+      usage,
       range: { from, to },
       ...summary,
     });

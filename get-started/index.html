@@ -91,9 +91,9 @@
       <label>
         Plan
         <select id="selPubPlan">
-          <option value="free" selected>Free — 5,000 plays/month (Instant key)</option>
-          <option value="pro">Pro — 50,000 plays/month, whitelabel, rewards, dashboard (Paystack)</option>
-          <option value="business">Business — Unlimited plays, host leaderboards, custom end-card (Paystack)</option>
+          <option value="free" selected>Free — ₦0/mo · 5,000 plays/month (Instant key)</option>
+          <option value="pro">Pro — ₦15,000/mo · 50,000 plays/month, whitelabel, rewards, dashboard (Paystack)</option>
+          <option value="business">Business — ₦50,000/mo · Unlimited plays, host leaderboards, custom end-card (Paystack)</option>
         </select>
       </label>
       <button type="submit" id="btnCreatePublisher">Create Publisher Key</button>
@@ -106,6 +106,7 @@
       <p>Paste this script tag on your site:</p>
       <pre id="outWidgetSnippet"></pre>
       <p id="outUpgradeNote" style="color: var(--muted);" hidden></p>
+      <button type="button" id="btnStartPaystackCheckout" hidden>Continue to Paystack Checkout</button>
     </section>
   </div>
   <script defer src="../config.js"></script>

@@ -84,6 +84,17 @@
       pub.monthlyPlayLimit ? ` (${pub.monthlyPlayLimit.toLocaleString()} plays/mo)` : ' (Unlimited plays)'
     }`;
 
+    const usageBanner = document.getElementById('usageWarningBanner');
+    if (usageBanner) {
+      const usage = data.usage;
+      if (usage && usage.warningAt80 && usage.limit) {
+        usageBanner.textContent = `Monthly usage notice: ${usage.monthPlays.toLocaleString()} of ${usage.limit.toLocaleString()} plays (${usage.percentUsed}%) used this month. Your widget will keep running without interruption — upgrade anytime at /get-started/.`;
+        usageBanner.hidden = false;
+      } else {
+        usageBanner.hidden = true;
+      }
+    }
+
     document.getElementById('statEmbedLoads').textContent = String(totals.embedLoads || 0);
     document.getElementById('statRoundsStarted').textContent = String(totals.roundsStarted || 0);
     document.getElementById('statCompletionRate').textContent = `${totals.completionRate || 0}%`;
