@@ -34,6 +34,7 @@ import {
   shouldShowInstallPrompt,
   shouldShowLocalDailyReminder,
 } from './retention.js';
+import { placeTilesNonOverlapping, applyGentleSeparation } from './layout.js';
 
 (() => {
   // --- Central Config (Phase 0) ---
@@ -838,29 +839,16 @@ import {
     const count = cfg.poolSize;
     const nodes = [];
 
-    const radius = computeOptimalRadius(count, cfg.maxRadius);
-    const pad = radius + 14;
-    const usableW = Math.max(100, canvasWidth - pad * 2);
-    const usableH = Math.max(100, canvasHeight - pad * 2);
-
-    const aspect = usableW / usableH;
-    const cols = Math.max(3, Math.ceil(Math.sqrt(count * aspect)));
-    const rows = Math.max(3, Math.ceil(count / cols));
-    const cellW = usableW / cols;
-    const cellH = usableH / rows;
-
-    const slots = [];
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        slots.push({ r, c });
-      }
-    }
-    for (let i = slots.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      const tmp = slots[i];
-      slots[i] = slots[j];
-      slots[j] = tmp;
-    }
+    const maxR = Math.min(cfg.maxRadius, computeOptimalRadius(count, cfg.maxRadius));
+    const { radius, positions } = placeTilesNonOverlapping({
+      count,
+      width: canvasWidth,
+      height: canvasHeight,
+      maxRadius: maxR,
+      minGap: 4,
+      edgeMargin: 12,
+      rng,
+    });
 
     const patternsPool = ['spiral', 'zigzag', 'random', 'wave'];
     const isHard = state.difficulty === 'hard';
@@ -870,11 +858,9 @@ import {
       const assignedPattern =
         state.pattern === 'mixed' ? patternsPool[(i - 1) % patternsPool.length] : state.pattern;
 
-      const slot = slots[(i - 1) % slots.length];
-      const jitterX = (rng() - 0.5) * cellW * 0.45;
-      const jitterY = (rng() - 0.5) * cellH * 0.45;
-      const x = Math.min(canvasWidth - pad, Math.max(pad, pad + (slot.c + 0.5) * cellW + jitterX));
-      const y = Math.min(canvasHeight - pad, Math.max(pad, pad + (slot.r + 0.5) * cellH + jitterY));
+      const pos = positions[i - 1];
+      const x = pos.x;
+      const y = pos.y;
 
       const angle = i * 2.399963 + (rng() - 0.5) * 0.5;
       const speed = cfg.baseSpeed * motionFactor * (0.9 + (i % 5) * 0.055);
@@ -911,30 +897,6 @@ import {
         errorFlash: 0,
         extracted: false,
       });
-    }
-
-    const minSepPad = 6;
-    for (let pass = 0; pass < 20; pass++) {
-      for (let i = 0; i < nodes.length; i++) {
-        for (let j = i + 1; j < nodes.length; j++) {
-          const a = nodes[i];
-          const b = nodes[j];
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const minDist = a.radius + b.radius + minSepPad;
-          const distSq = dx * dx + dy * dy;
-          if (distSq > 0.0001 && distSq < minDist * minDist) {
-            const dist = Math.sqrt(distSq);
-            const push = (minDist - dist) * 0.5;
-            const nx = dx / dist;
-            const ny = dy / dist;
-            a.x = Math.min(canvasWidth - pad, Math.max(pad, a.x - nx * push));
-            a.y = Math.min(canvasHeight - pad, Math.max(pad, a.y - ny * push));
-            b.x = Math.min(canvasWidth - pad, Math.max(pad, b.x + nx * push));
-            b.y = Math.min(canvasHeight - pad, Math.max(pad, b.y + ny * push));
-          }
-        }
-      }
     }
 
     state.nodes = nodes;
@@ -1083,6 +1045,16 @@ import {
         n.zigDirY = -1;
       }
     }
+
+    // Post-step gentle separation so moving tiles never remain stacked on top of each other
+    applyGentleSeparation(state.nodes, {
+      width: canvasWidth,
+      height: canvasHeight,
+      dt,
+      draggingNode: state.draggingNode,
+      minGap: 4,
+      edgeMargin: 12,
+    });
   }
 
   // --- Particle & Floating Text Effects ---
@@ -1664,6 +1636,17 @@ import {
           ctx.lineWidth = 2.5;
           ctx.beginPath();
           ctx.arc(n.x, n.y, pulseRadius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (isTarget && !isDragging && !state.reducedMotion && !state.memoryMode) {
+          // Subtle pulse on the active next target (disabled under Reduced Motion or Memory Mode)
+          const wave = (Math.sin(performance.now() * 0.006) + 1) * 0.5;
+          const haloRadius = n.radius + 3 + wave * 3.5;
+          ctx.save();
+          ctx.strokeStyle = hexToRgba(t.accent, 0.2 + wave * 0.22);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, haloRadius, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
