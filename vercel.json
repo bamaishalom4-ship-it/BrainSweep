@@ -6,7 +6,8 @@
     { "source": "/privacy-policy", "destination": "/privacy-policy/index.html" },
     { "source": "/terms-of-service", "destination": "/terms-of-service/index.html" },
     { "source": "/dpa", "destination": "/dpa/index.html" },
-    { "source": "/developers", "destination": "/developers/index.html" }
+    { "source": "/developers", "destination": "/developers/index.html" },
+    { "source": "/dashboard", "destination": "/dashboard/index.html" }
   ],
   "headers": [
     {

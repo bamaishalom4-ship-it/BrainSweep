@@ -3,6 +3,7 @@ test-results/
 playwright-report/
 .vercel/
 dist/
+reports/
 .env
 .env.*
 !.env.example

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BrainSweep Publisher Dashboard</title>
+  <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #050200;
+      --surface: #140c04;
+      --fg: #fc6200;
+      --fg-muted: #c2804d;
+      --accent: #ffa347;
+      --border: #fc6200;
+      --text: #f5efe6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 2px solid var(--border);
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      color: var(--fg);
+      letter-spacing: 0.02em;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: end;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.85rem;
+      color: var(--fg-muted);
+    }
+    input, button {
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+    input {
+      background: #0b0602;
+      color: var(--text);
+      border: 1px solid var(--fg-muted);
+    }
+    button {
+      background: var(--fg);
+      color: #050200;
+      border: 0;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--fg);
+      border: 1.5px solid var(--fg);
+    }
+    button:focus-visible, input:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--fg-muted);
+      text-transform: uppercase;
+    }
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin-top: 4px;
+    }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .chart-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .chart-card h2 {
+      margin: 0 0 8px;
+      font-size: 0.95rem;
+      color: var(--fg);
+    }
+    svg.sparkline {
+      width: 100%;
+      height: 120px;
+      display: block;
+    }
+    .error-banner {
+      background: #3a0b0b;
+      border: 1px solid #ff6b6b;
+      color: #ffd6d6;
+      padding: 10px 12px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+    footer {
+      margin-top: 24px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--fg-muted);
+      font-size: 0.82rem;
+      color: var(--fg-muted);
+    }
+    footer a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>BrainSweep Publisher Dashboard</h1>
+        <div id="pubMeta" style="font-size: 0.9rem; color: var(--fg-muted);">Sign in with your dashboard token to inspect engagement.</div>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button type="button" id="btnExportCsv" class="secondary" hidden>Export CSV</button>
+        <button type="button" id="btnSignOut" class="secondary" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden></div>
+
+    <section class="panel" id="authPanel" aria-label="Dashboard Token Sign In">
+      <form id="tokenForm" class="controls">
+        <label style="flex: 1 1 260px;">
+          Dashboard Token
+          <input type="password" id="inpToken" placeholder="bst_..." autocomplete="off" required />
+        </label>
+        <button type="submit" id="btnLoadDashboard">Load Dashboard</button>
+      </form>
+    </section>
+
+    <section id="dashboardContent" hidden>
+      <div class="panel">
+        <div class="controls">
+          <label>
+            From
+            <input type="date" id="inpFrom" />
+          </label>
+          <label>
+            To
+            <input type="date" id="inpTo" />
+          </label>
+          <button type="button" id="btnRefresh">Update Range</button>
+        </div>
+      </div>
+
+      <div class="stats-grid" aria-label="Key Engagement Metrics">
+        <div class="stat-card">
+          <div class="stat-label">Embed Loads</div>
+          <div class="stat-value" id="statEmbedLoads">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Rounds Started</div>
+          <div class="stat-value" id="statRoundsStarted">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Completion Rate</div>
+          <div class="stat-value" id="statCompletionRate">0%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Rewards Claimed</div>
+          <div class="stat-value" id="statRewardsClaimed">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">CTA Clicks</div>
+          <div class="stat-value" id="statCtaClicks">0</div>
+        </div>
+      </div>
+
+      <div class="charts-grid" id="chartsGrid"></div>
+    </section>
+
+    <footer>
+      <strong>Data collected:</strong> Daily aggregate event counts (loads, starts, completions, rewards, CTA clicks) with no cookies, no IP storage, and no personal data. Daily unique counts use a daily-rotating salted hash only when visitor consent is enabled. See our <a href="../privacy-policy/">Privacy Policy</a> and <a href="../dpa/">Data Processing Agreement</a>.
+    </footer>
+  </div>
+
+  <script defer src="../config.js"></script>
+  <script defer src="./dashboard.js"></script>
+</body>
+</html>

@@ -241,8 +241,78 @@
     return clean;
   }
 
+  const FIRST_PARTY_EVENT_ALLOWLIST = new Set([
+    'embed_load',
+    'first_play',
+    'game_start',
+    'game_end',
+    'daily_sweep_complete',
+    'leaderboard_register',
+    'share_click',
+    'embed_cta_click',
+    'return_visit',
+    'reward_claimed',
+    'resize',
+  ]);
+
+  function getPublisherKeyParam() {
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const pub = (params.get('pub') || '').trim();
+      return /^pk_(live|test)_[A-Za-z0-9]{16,40}$/.test(pub) ? pub : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function sendFirstPartyEventBeacon(eventName, props) {
+    if (!FIRST_PARTY_EVENT_ALLOWLIST.has(eventName)) return;
+    const pub = getPublisherKeyParam();
+    if (!pub) return;
+
+    const payload = {
+      pub,
+      type: eventName,
+      difficulty:
+        props && typeof props.difficulty === 'string' ? props.difficulty.toLowerCase() : 'all',
+    };
+
+    // Only include a player identifier (hashed daily server-side) when analytics consent is true
+    if (hasAnalyticsConsent()) {
+      try {
+        const pid = localStorage.getItem('brainsweep_player_id_v1');
+        if (pid) payload.consentedPlayerId = pid;
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    try {
+      const cfg = getConfig();
+      const apiBase = typeof cfg.apiBase === 'string' ? cfg.apiBase.replace(/\/$/, '') : '';
+      const url = `${apiBase}/api/events`;
+      const body = JSON.stringify(payload);
+      if (navigator && typeof navigator.sendBeacon === 'function') {
+        const blob = new Blob([body], { type: 'application/json' });
+        navigator.sendBeacon(url, blob);
+      } else if (typeof fetch === 'function') {
+        fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          keepalive: true,
+        }).catch(() => {});
+      }
+    } catch {
+      // ignore beacon errors
+    }
+  }
+
   function track(eventName, props = {}) {
-    if (!eventName || !hasAnalyticsConsent()) return;
+    if (!eventName) return;
+    sendFirstPartyEventBeacon(eventName, props);
+
+    if (!hasAnalyticsConsent()) return;
     loadProviderScriptIfConsented();
 
     const safeProps = sanitizeProps(props);

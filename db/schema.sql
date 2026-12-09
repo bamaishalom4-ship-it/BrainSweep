@@ -61,3 +61,31 @@ create table if not exists rate_limits (
   count int not null default 1,
   primary key (bucket_key, window_hour)
 );
+
+-- Plan 006 Step 1: Privacy-safe per-publisher daily rollups & dashboard tokens
+
+create table if not exists events (
+  id bigserial primary key,
+  publisher_id uuid null references publishers(id) on delete cascade,
+  type text not null,
+  difficulty text not null default 'all',
+  day date not null,
+  count int not null default 1,
+  unique (publisher_id, type, difficulty, day)
+);
+
+create index if not exists idx_events_pub_day on events (publisher_id, day);
+
+create table if not exists unique_players_daily (
+  publisher_id uuid not null references publishers(id) on delete cascade,
+  day date not null,
+  player_hash text not null,
+  primary key (publisher_id, day, player_hash)
+);
+
+create table if not exists dashboard_tokens (
+  token_hash text primary key,
+  publisher_id uuid not null references publishers(id) on delete cascade,
+  label text not null default 'default',
+  created_at timestamptz not null default now()
+);
