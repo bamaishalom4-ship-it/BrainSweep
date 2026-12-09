@@ -59,3 +59,25 @@ export function createRoundId() {
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
+
+/**
+ * Deterministic target/distractor partition shared by browser and server replay.
+ * Uses Fisher-Yates shuffle with the caller-provided PRNG and sorts ascending.
+ */
+export function generateTargetAndDistractorLists(poolSize, targetCount, rng = Math.random) {
+  const allNumbers = Array.from({ length: poolSize }, (_, idx) => idx + 1);
+  const shuffled = [...allNumbers];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+  const targetNumbers = shuffled.slice(0, targetCount).sort((a, b) => a - b);
+  const distractorNumbers = shuffled.slice(targetCount).sort((a, b) => a - b);
+  return {
+    targetNumbers,
+    distractorNumbers,
+    distractorSet: new Set(distractorNumbers),
+  };
+}

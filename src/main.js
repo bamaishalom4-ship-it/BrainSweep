@@ -11,6 +11,7 @@ import {
   hashStringToSeed,
   mulberry32,
   createRoundId,
+  generateTargetAndDistractorLists,
 } from './rng.js';
 import { SoundEngine } from './sound.js';
 import { STORAGE_KEYS, getOrCreatePlayerId } from './storage.js';
@@ -310,6 +311,10 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     streak: 0,
     maxStreak: 0,
     mistakes: 0,
+    roundSeed: null,
+    roundEventLog: [],
+    roundPenaltyMs: 0,
+    roundActiveElapsedMs: 0,
     hintsUsed: 0,
     hintPulseTimer: 0,
     memoryPeekTimer: 0,
@@ -662,27 +667,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     showArenaToast('Back Online — Standard Modes Unlocked', '#1c0a00');
   });
 
-  // --- 2. Randomize Decoy Placement (Online "Gap" Rule, Seeded for Daily Sweep) ---
-  function generateTargetAndDistractorLists(poolSize, targetCount, rng = Math.random) {
-    const allNumbers = Array.from({ length: poolSize }, (_, idx) => idx + 1);
-
-    const shuffled = [...allNumbers];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      const tmp = shuffled[i];
-      shuffled[i] = shuffled[j];
-      shuffled[j] = tmp;
-    }
-
-    const targetNumbers = shuffled.slice(0, targetCount).sort((a, b) => a - b);
-    const distractorNumbers = shuffled.slice(targetCount).sort((a, b) => a - b);
-
-    return {
-      targetNumbers,
-      distractorNumbers,
-      distractorSet: new Set(distractorNumbers),
-    };
-  }
+  // generateTargetAndDistractorLists imported from ./rng.js (shared with server replay)
 
   // --- Resize & Canvas DPR Setup ---
   let canvasWidth = 800;
@@ -873,10 +858,12 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     state.targetCount = cfg.targetCount;
     state.distractorCount = cfg.distractorCount;
 
-    // Use deterministic seeded RNG for Daily Sweep (YYYY-MM-DD in Africa/Lagos + difficulty)
-    const rng = state.isDailyMode
-      ? mulberry32(hashStringToSeed(`${state.dailyDateKey}:${state.difficulty}`))
-      : Math.random;
+    // Deterministic seeded RNG: Daily Sweep uses YYYY-MM-DD:difficulty; Standard uses a fresh bound uint32 seed
+    const roundSeed = state.isDailyMode
+      ? hashStringToSeed(`${state.dailyDateKey}:${state.difficulty}`)
+      : (Math.floor(Math.random() * 0xffffffff) >>> 0);
+    state.roundSeed = roundSeed;
+    const rng = mulberry32(roundSeed);
 
     const { targetNumbers, distractorNumbers, distractorSet } = generateTargetAndDistractorLists(
       cfg.poolSize,
@@ -1260,6 +1247,9 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     state.currentStepIndex += 1;
     state.streak += 1;
     state.maxStreak = Math.max(state.maxStreak || 0, state.streak);
+    if (!state.isOfflineMode && !state.isPracticeRound) {
+      state.roundEventLog.push([node.value, Math.max(0, Math.round(state.roundActiveElapsedMs)), 1]);
+    }
     sound.playExtract(state.streak, state.isOfflineMode ? 30 : state.targetCount);
     const activeTheme = getActiveThemeColors();
     const successColor = getSemanticFeedbackColor('--feedback-success', activeTheme.primary);
@@ -1501,6 +1491,14 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
         sound.playDecoy();
         // Phase 6.2: Online decoy penalty (-1.0s Easy, -1.5s Medium, -2.0s Hard)
         const penaltySec = DIFFICULTIES[state.difficulty].decoyPenaltySec || 1.0;
+        if (!state.isPracticeRound) {
+          state.roundPenaltyMs += Math.round(penaltySec * 1000);
+          state.roundEventLog.push([
+            hitNode.value,
+            Math.max(0, Math.round(state.roundActiveElapsedMs)),
+            0,
+          ]);
+        }
         state.timeRemaining = Math.max(0, state.timeRemaining - penaltySec);
         updateTimerDisplay();
         const msg = state.memoryMode
@@ -2046,6 +2044,9 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     state.streak = 0;
     state.maxStreak = 0;
     state.mistakes = 0;
+    state.roundEventLog = [];
+    state.roundPenaltyMs = 0;
+    state.roundActiveElapsedMs = 0;
     state.hintsUsed = 0;
     state.hintPulseTimer = 0;
     state.splits = [];
@@ -2179,6 +2180,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
             playerId: getOrCreatePlayerId(),
             difficulty: state.difficulty,
             isDaily: state.isDailyMode,
+            seed: state.roundSeed,
             pub: state.publisherKey || undefined,
           }),
         },
@@ -2448,6 +2450,8 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
         resTotalScoreBanner.textContent = `Best: ${highScoreRes.bestPoints} pts`;
       }
 
+      let scoreCountUpRafId = 0;
+      let scoreCountUpCancelled = false;
       const resExtractedEl = document.getElementById('resExtracted');
       if (resExtractedEl) {
         resExtractedEl.classList.toggle('is-new-best', Boolean(isNewPersonalBest));
@@ -2455,12 +2459,17 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
           let frame = 0;
           const totalFrames = 12;
           const stepCountUp = () => {
+            if (scoreCountUpCancelled) return;
             frame += 1;
             const val = Math.round((headlineScore * frame) / totalFrames);
             resExtractedEl.textContent = String(val);
-            if (frame < totalFrames) requestAnimationFrame(stepCountUp);
+            if (frame < totalFrames) {
+              scoreCountUpRafId = requestAnimationFrame(stepCountUp);
+            } else {
+              scoreCountUpRafId = 0;
+            }
           };
-          requestAnimationFrame(stepCountUp);
+          scoreCountUpRafId = requestAnimationFrame(stepCountUp);
         } else {
           resExtractedEl.textContent = `${headlineScore}`;
         }
@@ -2507,11 +2516,19 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
         isDaily: state.isDailyMode,
       });
 
-      // Plan 005 Step 5: Submit verified round to /api/round/finish (never submits unverified rounds)
+      const resSaveNotice = document.getElementById('resSaveNotice');
+      if (resSaveNotice) {
+        resSaveNotice.textContent = '';
+        resSaveNotice.hidden = true;
+      }
+
+      // Server-authoritative finish: send compact event log (never client-computed points)
       if (state.serverRound && state.serverRound.verified && state.serverRound.roundId && state.serverRound.token) {
         const savedUser = getSavedUser();
         const apiBase = typeof getAppConfig().apiBase === 'string' ? getAppConfig().apiBase.replace(/\/$/, '') : '';
         const roundSnapshot = { ...state.serverRound };
+        const eventsSnapshot = state.roundEventLog.slice();
+        const penaltyMsSnapshot = state.roundPenaltyMs;
         fetchWithTimeout(
           `${apiBase}/api/round/finish`,
           {
@@ -2521,9 +2538,8 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
               roundId: roundSnapshot.roundId,
               token: roundSnapshot.token,
               score: sessionScore,
-              points: headlineScore,
-              maxStreak: state.maxStreak,
-              mistakes: state.mistakes,
+              events: eventsSnapshot,
+              penaltyMs: penaltyMsSnapshot,
               timeTakenMs,
               username: (savedUser && savedUser.username) || '',
               email: (savedUser && savedUser.email) || '',
@@ -2533,9 +2549,56 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
           },
           8000
         )
-          .then((r) => (r.ok ? r.json() : null))
+          .then(async (r) => {
+            if (r.status === 422) {
+              if (resSaveNotice && state.status === 'ended') {
+                resSaveNotice.textContent = 'Score not saved';
+                resSaveNotice.hidden = false;
+              }
+              return null;
+            }
+            return r.ok ? r.json() : null;
+          })
           .then((data) => {
-            if (data && data.reward && data.reward.label && data.reward.token) {
+            if (!data) return;
+            // Sync end screen and local best to authoritative server-computed points
+            if (typeof data.points === 'number' && Number.isFinite(data.points) && state.status === 'ended') {
+              const serverPoints = Math.max(0, Math.round(data.points));
+              scoreCountUpCancelled = true;
+              if (scoreCountUpRafId) {
+                cancelAnimationFrame(scoreCountUpRafId);
+                scoreCountUpRafId = 0;
+              }
+              if (resExtractedEl) {
+                resExtractedEl.textContent = String(serverPoints);
+              }
+              if (resSessionScoreBanner) {
+                resSessionScoreBanner.textContent = `Score: ${serverPoints} pts`;
+              }
+              if (state.lastResultSummary) {
+                state.lastResultSummary.score = serverPoints;
+              }
+              const updatedHigh = saveHighScore(
+                state.difficulty,
+                typeof data.found === 'number' ? data.found : sessionScore,
+                state.targetCount,
+                typeof data.timeMs === 'number' ? data.timeMs / 1000 : timeTaken,
+                serverPoints
+              );
+              if (resComparisonLine) {
+                const syncedCmp = computeEndScreenComparison({
+                  score: serverPoints,
+                  previousBest: highScoreRes.previousBestPoints,
+                  leaderboardEntries: null,
+                });
+                resComparisonLine.textContent = syncedCmp.comparisonText;
+                resComparisonLine.classList.toggle('is-new-best', syncedCmp.isNewBest);
+              }
+              if (resTotalScoreBanner) {
+                resTotalScoreBanner.textContent = `Best: ${updatedHigh.bestPoints} pts`;
+              }
+            }
+            if (data.reward && data.reward.label && data.reward.token) {
               const card = document.getElementById('embedRewardCard');
               const labelEl = document.getElementById('embedRewardLabel');
               if (card && labelEl) {
@@ -2725,6 +2788,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     state.lastFrameTime = now;
 
     if (state.status === 'playing' && !state.isPracticeRound) {
+      state.roundActiveElapsedMs += dt * 1000;
       state.timeRemaining -= dt;
       if (state.timeRemaining <= 0) {
         state.timeRemaining = 0;

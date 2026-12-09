@@ -753,13 +753,14 @@ window.BrainSweep.close();</pre>
             <tr>
               <td><span class="param-code">reward</span></td>
               <td>Widget &rarr; Host</td>
-              <td>Emitted on Pro/Business plans when a player unlocks a reward rule: <code>{ id, label, token }</code>. Verify server-side via <code>GET /api/reward/verify?token=...</code> with <code>Authorization: Bearer sk_live_...</code>.</td>
+              <td>Emitted on Pro/Business plans when a player unlocks a reward rule (evaluated on server-computed headline points): <code>{ id, label, token }</code>. Verify server-side via <code>GET /api/reward/verify?token=...</code> with <code>Authorization: Bearer sk_live_...</code>.</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <h2 style="margin-top: 10px;">6. SIGNED REWARDS VERIFICATION (JS + NODE)</h2>
+      <h2 style="margin-top: 10px;">6. SERVER-AUTHORITATIVE SCORING &amp; SIGNED REWARDS (JS + NODE)</h2>
+      <p class="field-hint">Rounds start via <code>POST /api/round/start</code> (issuing a single-use HMAC token bound to difficulty, target count, board seed, and server start time) and finish via <code>POST /api/round/finish</code> with a compact event log <code>events: [[targetNumber, tMs, outcome], ...]</code>. The server replays the log, computes headline points from server elapsed time (ignoring any client-sent points), and evaluates reward thresholds against those server-computed points.</p>
       <div class="docs-scroll-wrap">
         <div class="docs-grid">
           <div class="doc-card">

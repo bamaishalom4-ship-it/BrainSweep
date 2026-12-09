@@ -620,6 +620,13 @@ body.playing-active .tray-hint {
   margin: 0;
 }
 
+.results-save-notice {
+  font-family: var(--font-terminal);
+  font-size: 0.95rem;
+  color: var(--feedback-error, #ff5c77);
+  margin: 2px 0 0;
+}
+
 .col-found {
   text-align: right;
   white-space: nowrap;
