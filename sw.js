@@ -3,7 +3,7 @@
  * Includes clean un-redirected response handling for Android WebAPK / Chrome PWA
  */
 
-const CACHE_NAME = 'brainsweep-pwa-v38';
+const CACHE_NAME = 'brainsweep-pwa-v39';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -93,6 +93,31 @@ self.addEventListener('fetch', (event) => {
             .then((r) => r || caches.match('./index.html'))
             .then((r) => cleanRedirectedResponse(r))
         )
+    );
+    return;
+  }
+
+  // Network-first for same-origin CSS/JS so deploys never pair fresh HTML with stale styles/scripts,
+  // falling back cleanly to cache when offline.
+  const isSameOriginCode =
+    request.url &&
+    request.url.startsWith(self.location.origin) &&
+    (request.url.includes('.css') || request.url.includes('.js'));
+
+  if (isSameOriginCode) {
+    event.respondWith(
+      fetch(request)
+        .then((networkResponse) => cleanRedirectedResponse(networkResponse))
+        .then((cleanResp) => {
+          if (cleanResp && cleanResp.status === 200) {
+            const responseClone = cleanResp.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(request, responseClone);
+            });
+          }
+          return cleanResp;
+        })
+        .catch(() => caches.match(request).then((r) => cleanRedirectedResponse(r)))
     );
     return;
   }

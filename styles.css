@@ -4885,15 +4885,15 @@ body.playing-active .cookie-consent-banner {
   }
 }
 
-/* Taller portrait phone breathing rhythm (zero scroll) */
-@media (max-width: 600px) and (min-height: 640px) {
+/* Portrait phone breathing rhythm (zero scroll; centers banner between divider and title) */
+@media (max-width: 600px) and (min-height: 500px) {
   #resultsModal .results-card {
-    padding: 12px;
-    gap: 10px;
+    padding: 10px 12px;
+    gap: 8px;
   }
 
   #resultsModal .results-main-col {
-    gap: 12px;
+    gap: 10px;
     justify-content: flex-start;
   }
 
@@ -4908,12 +4908,12 @@ body.playing-active .cookie-consent-banner {
   }
 
   #resultsModal .results-hero {
-    padding: 10px 8px;
-    gap: 6px;
+    padding: 8px;
+    gap: 5px;
   }
 
   #resultsModal .results-stats-row .stat-box {
-    padding: 10px 6px;
+    padding: 8px 4px;
     gap: 4px;
   }
 
