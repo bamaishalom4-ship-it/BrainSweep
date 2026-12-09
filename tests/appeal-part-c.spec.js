@@ -82,7 +82,7 @@ test.describe('Part C: Unified headline score across Home Best, End screen, and 
       return parseInt(txt || '0', 10);
     }).toBeGreaterThan(600);
 
-    await expect(page.locator('#resComparisonLine')).toContainText('Best 995, you scored');
+    await expect(page.locator('#resComparisonLine')).toContainText('New best +');
     await expect(page.locator('#resRankLine')).toBeVisible();
     await expect(page.locator('#resRankLine')).toContainText('from top 10');
   });

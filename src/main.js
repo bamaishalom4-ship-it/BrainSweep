@@ -1386,9 +1386,11 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
   // --- Pointer / Touch Interaction ---
   function getCanvasCoords(e) {
     const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? canvasWidth / rect.width : 1;
+    const scaleY = rect.height > 0 ? canvasHeight / rect.height : 1;
     return {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
     };
   }
 
@@ -2235,11 +2237,60 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     beginActivePlay();
   }
 
+  function syncResultsLayoutFit() {
+    const card = document.getElementById('resultsCard');
+    const flexSlot = document.getElementById('resultsFlexSlot');
+    const rankFallbackCell = document.getElementById('resRankFallbackCell');
+    if (!card || !resultsModal || !resultsModal.classList.contains('active')) return;
+
+    const promoIds = [
+      'embedRewardCard',
+      'zeroScoreHelpWrap',
+      'btnEmbedSponsorCta',
+      'reminderOfferCard',
+      'btnInstallAppResult',
+    ];
+    let hasPromo = false;
+    for (let i = 0; i < promoIds.length; i++) {
+      const el = document.getElementById(promoIds[i]);
+      if (el && !el.hidden) {
+        if (!hasPromo) {
+          hasPromo = true;
+        } else {
+          el.hidden = true;
+        }
+      }
+    }
+    card.classList.toggle('has-promo-strip', hasPromo);
+
+    card.classList.remove('chart-hidden');
+    if (rankFallbackCell) rankFallbackCell.hidden = true;
+
+    if (!hasPromo && flexSlot) {
+      const slotHeight = flexSlot.getBoundingClientRect().height;
+      const overflows = card.scrollHeight > card.clientHeight + 1;
+      if (slotHeight < 56 || overflows) {
+        card.classList.add('chart-hidden');
+        if (rankFallbackCell) rankFallbackCell.hidden = false;
+      }
+    }
+  }
+
+  function announceResultsScore(text) {
+    const srEl = document.getElementById('resSrAnnouncement');
+    if (!srEl) return;
+    srEl.textContent = '';
+    requestAnimationFrame(() => {
+      srEl.textContent = text;
+    });
+  }
+
   function finishGame(completedAll) {
     state.status = 'ended';
     hideArenaOverlays();
     document.body.classList.remove('playing-active');
     document.body.classList.add('results-active');
+    document.documentElement.classList.add('results-active');
     state.draggingNode = null;
     extractionFrame.classList.remove('dragging-active');
 
@@ -2248,6 +2299,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     const resultSubheadline = document.getElementById('resultSubheadline');
     const resSessionScoreBanner = document.getElementById('resSessionScoreBanner');
     const resTotalScoreBanner = document.getElementById('resTotalScoreBanner');
+    const resRankInlineEl = document.getElementById('resCognitiveRankInline');
 
     let shareScore = 0;
     let shareTargetTotal = state.targetCount;
@@ -2266,15 +2318,25 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
         sound.playError();
       }
 
-      resultBadge.textContent = 'OFFLINE MODE: SURVIVAL SWEEP';
-      resultHeadline.textContent =
-        extractedCount === 0
-          ? "Time's Up! 0 Numbers Cleared"
-          : `Time's up! You extracted ${extractedCount} numbers.`;
-      resultSubheadline.textContent =
-        extractedCount === 0
-          ? 'No numbers cleared this round.'
-          : `60-second endless sweep complete. Best Offline Score: ${bestOffline}.`;
+      resultBadge.textContent = 'OFFLINE · SURVIVAL';
+      resultHeadline.textContent = `${extractedCount} extracted`;
+      if (resultSubheadline) {
+        resultSubheadline.textContent = '';
+        resultSubheadline.hidden = true;
+      }
+
+      const resComparisonWrap = document.getElementById('resComparisonWrap');
+      const resComparisonLine = document.getElementById('resComparisonLine');
+      const resRankLine = document.getElementById('resRankLine');
+      if (resComparisonWrap && resComparisonLine) {
+        resComparisonLine.textContent = `Best offline ${bestOffline}`;
+        resComparisonLine.classList.toggle('is-new-best', extractedCount > 0 && extractedCount >= bestOffline);
+        resComparisonWrap.hidden = false;
+      }
+      if (resRankLine) {
+        resRankLine.textContent = '';
+        resRankLine.hidden = true;
+      }
 
       if (zeroScoreHelpWrap) zeroScoreHelpWrap.hidden = extractedCount > 0;
       if (resSecondStatLabel) resSecondStatLabel.textContent = 'BEST OFFLINE';
@@ -2288,14 +2350,21 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
 
       document.getElementById('resExtracted').textContent = String(extractedCount);
       document.getElementById('resTime').textContent = String(bestOffline);
-      const avgSpeed = extractedCount > 0 ? `${(60 / extractedCount).toFixed(2)}s / #` : '—';
+      const avgSpeed = extractedCount > 0 ? `${(60 / extractedCount).toFixed(2)}s/#` : '—';
       document.getElementById('resAvgSpeed').textContent = avgSpeed;
 
       const totalAttempts = extractedCount + state.mistakes;
       const accuracyText =
         totalAttempts > 0 ? `${Math.round((extractedCount / totalAttempts) * 100)}%` : '—';
       document.getElementById('resAccuracy').textContent = accuracyText;
-      document.getElementById('resCognitiveRank').textContent = `Best Offline: ${bestOffline}`;
+      const rankChipEl = document.getElementById('resCognitiveRank');
+      if (rankChipEl) {
+        rankChipEl.textContent = `Best ${bestOffline}`;
+        rankChipEl.setAttribute('aria-label', `Best Offline: ${bestOffline}`);
+      }
+      if (resRankInlineEl) resRankInlineEl.textContent = `${bestOffline}`;
+
+      announceResultsScore(`Offline survival complete. ${extractedCount} extracted. Best offline ${bestOffline}.`);
 
       state.lastResultSummary = {
         mode: 'offline',
@@ -2346,7 +2415,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
         leaderboardEntries: null,
       });
       if (resComparisonWrap && resComparisonLine) {
-        resComparisonLine.textContent = initialCmp.comparisonText;
+        resComparisonLine.textContent = initialCmp.compactComparisonText;
         resComparisonLine.classList.toggle('is-new-best', initialCmp.isNewBest);
         resComparisonWrap.hidden = false;
       }
@@ -2364,8 +2433,8 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
               previousBest: highScoreRes.previousBestPoints,
               leaderboardEntries: entries,
             });
-            if (rankCmp.rankText) {
-              resRankLine.textContent = rankCmp.rankText;
+            if (rankCmp.compactRankText) {
+              resRankLine.textContent = rankCmp.compactRankText;
               resRankLine.hidden = false;
             }
           })
@@ -2420,24 +2489,26 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
 
       const cfg = DIFFICULTIES[state.difficulty];
       const puzzleNum = getDailyPuzzleNumber(state.dailyDateKey);
+      const diffUpper = cfg.label.toUpperCase();
 
       if (state.isDailyMode) {
         resultBadge.textContent = state.isDailyPractice
-          ? `DAILY SWEEP #${puzzleNum} // PRACTICE`
-          : `DAILY SWEEP #${puzzleNum}`;
+          ? `DAILY #${puzzleNum} · PRACTICE`
+          : `DAILY #${puzzleNum} · ${diffUpper}`;
       } else {
-        resultBadge.textContent = completedAll ? 'CHALLENGE CONQUERED' : 'TIME EXPIRED (60.0s)';
+        resultBadge.textContent = completedAll
+          ? `${diffUpper} · CLEARED`
+          : `${diffUpper} · TIME EXPIRED`;
       }
 
-      if (sessionScore === 0) {
-        resultHeadline.textContent = `0 of ${state.targetCount} Cleared`;
-        resultSubheadline.textContent = 'Your speed breakdown.';
-      } else if (completedAll) {
-        resultHeadline.textContent = `Cleared ${state.targetCount} Targets in ${timeTaken.toFixed(1)}s!`;
-        resultSubheadline.textContent = `Your speed breakdown (${cfg.label} • Best: ${highScoreRes.bestSingle}/${state.targetCount}).`;
+      if (completedAll) {
+        resultHeadline.textContent = `Cleared in ${timeTaken.toFixed(1)}s`;
       } else {
-        resultHeadline.textContent = `Extracted ${sessionScore} of ${state.targetCount} Targets`;
-        resultSubheadline.textContent = `Your speed breakdown (${cfg.label} • Best: ${highScoreRes.bestSingle}/${state.targetCount}).`;
+        resultHeadline.textContent = `${sessionScore}/${state.targetCount} extracted`;
+      }
+      if (resultSubheadline) {
+        resultSubheadline.textContent = '';
+        resultSubheadline.hidden = true;
       }
 
       if (zeroScoreHelpWrap) zeroScoreHelpWrap.hidden = sessionScore > 0;
@@ -2475,10 +2546,19 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
         }
       }
       document.getElementById('resTime').textContent = `${sessionScore}/${state.targetCount} · ${timeTaken.toFixed(1)}s`;
-      const avgSpeed = sessionScore > 0 ? `${(timeTaken / sessionScore).toFixed(2)}s / #` : '—';
+      const avgSpeed = sessionScore > 0 ? `${(timeTaken / sessionScore).toFixed(2)}s/#` : '—';
       document.getElementById('resAvgSpeed').textContent = avgSpeed;
       document.getElementById('resAccuracy').textContent = accuracyText;
-      document.getElementById('resCognitiveRank').textContent = `Sweep Rank: ${rank}`;
+      const rankChipEl = document.getElementById('resCognitiveRank');
+      if (rankChipEl) {
+        rankChipEl.textContent = `Rank ${rank}`;
+        rankChipEl.setAttribute('aria-label', `Sweep Rank: ${rank}`);
+      }
+      if (resRankInlineEl) resRankInlineEl.textContent = rank;
+
+      announceResultsScore(
+        `${resultHeadline.textContent}. Score ${headlineScore} points. ${initialCmp.compactComparisonText || ''}`
+      );
 
       state.lastResultSummary = {
         mode: state.isDailyMode ? 'daily' : 'standard',
@@ -2591,8 +2671,11 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
                   previousBest: highScoreRes.previousBestPoints,
                   leaderboardEntries: null,
                 });
-                resComparisonLine.textContent = syncedCmp.comparisonText;
+                resComparisonLine.textContent = syncedCmp.compactComparisonText;
                 resComparisonLine.classList.toggle('is-new-best', syncedCmp.isNewBest);
+                announceResultsScore(
+                  `${resultHeadline.textContent}. Verified score ${serverPoints} points. ${syncedCmp.compactComparisonText || ''}`
+                );
               }
               if (resTotalScoreBanner) {
                 resTotalScoreBanner.textContent = `Best: ${updatedHigh.bestPoints} pts`;
@@ -2606,6 +2689,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
                   ? `${data.reward.label} — Code: ${data.reward.code}`
                   : data.reward.label;
                 card.hidden = false;
+                syncResultsLayoutFit();
               }
               trackEvent('reward_claimed', { difficulty: state.difficulty });
               postEmbedEvent('reward', {
@@ -2748,6 +2832,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     }
 
     setModalOpen(resultsModal, true);
+    requestAnimationFrame(() => syncResultsLayoutFit());
   }
 
   // --- Viewport & Tab Visibility Observer (Pauses timer when scrolled offscreen or backgrounded) ---
@@ -2984,11 +3069,22 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
       modalEl.removeAttribute('inert');
       modalEl.setAttribute('aria-hidden', 'false');
       modalEl.classList.add('active');
-      const focusable = modalEl.querySelectorAll(FOCUSABLE_SELECTOR);
+      if (modalEl === resultsModal) {
+        document.documentElement.classList.add('results-active');
+        document.body.classList.add('results-active');
+        requestAnimationFrame(() => syncResultsLayoutFit());
+      }
+      const focusable = Array.from(modalEl.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+        (el) => el.offsetParent !== null && !el.closest('[hidden]') && !el.closest('[inert]')
+      );
       if (focusable.length > 0 && modalEl !== setupModal) {
+        const preferred =
+          modalEl === resultsModal && btnPlayAgain && btnPlayAgain.offsetParent !== null
+            ? btnPlayAgain
+            : focusable[0];
         setTimeout(() => {
           try {
-            focusable[0].focus();
+            preferred.focus();
           } catch {
             // ignore focus errors
           }
@@ -2999,6 +3095,10 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
       modalEl.classList.remove('active');
       modalEl.setAttribute('aria-hidden', 'true');
       modalEl.setAttribute('inert', '');
+      if (modalEl === resultsModal) {
+        document.documentElement.classList.remove('results-active');
+        document.body.classList.remove('results-active');
+      }
       if (wasOpen) {
         const prevEl = modalTriggerStack.get(modalEl);
         modalTriggerStack.delete(modalEl);
@@ -3609,6 +3709,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
       } finally {
         deferredInstallPrompt = null;
         btnInstallAppResultEl.hidden = true;
+        syncResultsLayoutFit();
       }
     });
   }
@@ -3938,6 +4039,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
         // ignore
       }
       if (reminderOfferCard) reminderOfferCard.hidden = true;
+      syncResultsLayoutFit();
       showArenaToast('Daily reminder turned on!', '#1c0a00');
     });
   }
@@ -3950,6 +4052,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
         // ignore
       }
       if (reminderOfferCard) reminderOfferCard.hidden = true;
+      syncResultsLayoutFit();
     });
   }
 
@@ -5621,13 +5724,35 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     }
   }
 
+  window.addEventListener('resize', () => {
+    if (resultsModal && resultsModal.classList.contains('active')) {
+      syncResultsLayoutFit();
+    }
+  });
+
   window.__brainsweepInspect = () => ({
     status: state.status,
     nextTarget: state.nextTarget,
     tapMode: state.tapMode,
+    timeRemaining: state.timeRemaining,
     nodes: state.nodes
       .filter((n) => !n.extracted)
-      .map((n) => ({ value: n.value, x: n.x, y: n.y, radius: n.radius })),
+      .map((n) => ({
+        value: n.value,
+        x: n.x,
+        y: n.y,
+        vx: n.vx,
+        vy: n.vy,
+        radius: n.radius,
+        pattern: n.pattern,
+      })),
+    triggerTimeExpiredForTest: () => {
+      if (state.status === 'playing') {
+        state.timeRemaining = 0;
+        finishGame(false);
+      }
+    },
+    syncResultsLayoutFit,
   });
 
   requestAnimationFrame(tick);

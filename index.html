@@ -942,117 +942,117 @@
     <!-- =====================================================================
          6. RESULTS / END-OF-ROUND MODAL (#resultsModal)
          ===================================================================== -->
-    <div class="modal-backdrop" id="resultsModal" role="dialog" aria-modal="true" aria-hidden="true" inert>
-      <div class="modal-card results-card">
-        <div class="top-nav-strip modal-nav-strip">
-          <button type="button" class="top-strip-icon-btn" id="btnLeaderboardResults" title="Leaderboard" aria-label="Open Leaderboard">
-            <svg viewBox="0 0 36 32" width="28" height="26" fill="currentColor" aria-hidden="true">
+    <div class="modal-backdrop" id="resultsModal" role="dialog" aria-modal="true" aria-labelledby="resultHeadline" aria-hidden="true" inert>
+      <div class="modal-card results-card" id="resultsCard">
+        <!-- a. One slim top row: leaderboard trigger (non-embed), status banner & streak chip -->
+        <div class="results-top-row">
+          <button type="button" class="results-top-icon-btn" id="btnLeaderboardResults" title="Leaderboard" aria-label="Open Leaderboard">
+            <svg viewBox="0 0 36 32" width="22" height="20" fill="currentColor" aria-hidden="true">
               <path d="M3 13 L10 13 L11 29 L5 29 Z" />
               <path d="M26 16 L33 16 L31 29 L25 29 Z" />
               <path fill-rule="evenodd" clip-rule="evenodd" d="M12.5 5 L23.5 5 L22.5 29 L13.5 29 Z M17 9 L19.5 9 L19.5 20 L17 20 L17 12 L15.5 12 L15.5 10.2 Z" />
             </svg>
           </button>
-
-          <button type="button" class="top-player-center" id="btnResultsChangeUser" title="Click to set or change Player Name">
-            <span class="top-player-name" id="resultsPlayerName">GUEST</span>
-          </button>
-
-          <button type="button" class="top-strip-icon-btn" id="btnResultsMenuIcon" title="Open Settings" aria-label="Open Settings">
-            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="3.2" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
-          </button>
+          <span class="badge-pill results-banner-pill" id="resultBadge">ROUND COMPLETE</span>
+          <span class="streak-fire-pill results-streak-pill" id="resStreakBadge">🔥 0</span>
         </div>
 
-        <div class="modal-header">
-          <div class="results-badge-row">
-            <span class="badge-pill" id="resultBadge">ROUND COMPLETE</span>
-            <span class="streak-fire-pill" id="resStreakBadge">🔥 0</span>
-          </div>
-          <h2 id="resultHeadline">Time's Up!</h2>
-          <p id="resultSubheadline">Your speed breakdown.</p>
-          <div class="results-comparison-wrap" id="resComparisonWrap" hidden>
-            <p class="results-comparison-line" id="resComparisonLine"></p>
-            <p class="results-rank-line" id="resRankLine" hidden></p>
-            <p class="results-save-notice" id="resSaveNotice" role="status" hidden></p>
-          </div>
-        </div>
+        <span class="sr-only" id="resSrAnnouncement" role="status" aria-live="polite"></span>
 
-        <!-- 0-Score Helpful Tip & How to Play Button (Phase 3.9) -->
-        <div class="zero-score-tip-box" id="zeroScoreHelpWrap" hidden>
-          <p>No numbers cleared yet — tip: find the <strong>NEXT TARGET</strong> number and flick it out!</p>
-          <button type="button" class="secondary-btn" id="btnZeroScoreHowToPlay">HOW TO PLAY</button>
-        </div>
+        <div class="results-body-grid">
+          <div class="results-main-col">
+            <!-- b. Single-line result title (never wraps) -->
+            <h2 class="results-title" id="resultHeadline">Time's Up!</h2>
+            <p id="resultSubheadline" hidden></p>
 
-        <div class="stats-grid">
-          <div class="stat-box">
-            <span class="stat-label">SCORE</span>
-            <span class="stat-val accent-cyan" id="resExtracted">0</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label" id="resSecondStatLabel">FOUND · TIME</span>
-            <span class="stat-val mono accent-amber" id="resTime">—</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">AVG SPEED</span>
-            <span class="stat-val mono" id="resAvgSpeed">—</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">ACCURACY</span>
-            <span class="stat-val accent-emerald" id="resAccuracy">—</span>
-          </div>
-        </div>
+            <!-- c. Largest hero score + single-line new-best & rank meta row -->
+            <div class="results-hero">
+              <div class="results-score-row">
+                <span class="results-score-value accent-cyan" id="resExtracted">0</span>
+                <span class="results-score-unit" aria-hidden="true">pts</span>
+              </div>
+              <div class="results-comparison-wrap" id="resComparisonWrap" hidden>
+                <span class="results-comparison-line" id="resComparisonLine"></span>
+                <span class="results-rank-line" id="resRankLine" hidden></span>
+                <span class="results-save-notice" id="resSaveNotice" role="status" hidden></span>
+              </div>
+            </div>
 
-        <!-- Reaction Split Mini Chart -->
-        <div class="telemetry-section">
-          <div class="telemetry-header">
-            <span class="telemetry-title-text">Speed per number (sec)</span>
-            <span id="resCognitiveRank" class="rank-chip">Sweep Rank: S</span>
-          </div>
-          <div class="split-bars" id="splitBarsContainer"></div>
-        </div>
+            <!-- d. Compact 3-cell stats row (+ inline rank fallback when chart hides) -->
+            <div class="results-stats-row">
+              <div class="stat-box">
+                <span class="stat-label" id="resSecondStatLabel">FOUND · TIME</span>
+                <span class="stat-val mono accent-amber" id="resTime">—</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">AVG SPEED</span>
+                <span class="stat-val mono" id="resAvgSpeed">—</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">ACCURACY</span>
+                <span class="stat-val accent-emerald" id="resAccuracy">—</span>
+              </div>
+              <div class="stat-box results-rank-fallback-cell" id="resRankFallbackCell" hidden>
+                <span class="stat-label">RANK</span>
+                <span class="stat-val" id="resCognitiveRankInline">—</span>
+              </div>
+            </div>
 
-        <!-- Share & Sponsor CTA Row (Phase 5.4 & 6.5) -->
-        <div class="results-share-cta-row">
-          <button type="button" class="secondary-btn share-result-btn" id="btnShareResult">
-            <span>SHARE SCORE</span>
-          </button>
-          <div class="embed-reward-card" id="embedRewardCard" hidden role="status" aria-live="polite">
-            <span class="badge-pill">REWARD UNLOCKED</span>
-            <p class="embed-reward-label" id="embedRewardLabel"></p>
-          </div>
+            <!-- e. Flexible middle slot: speed chart OR one-line replacement strip -->
+            <div class="results-flex-slot" id="resultsFlexSlot">
+              <div class="telemetry-section" id="resultsTelemetrySection">
+                <span id="resCognitiveRank" class="rank-chip results-chart-rank">Rank S</span>
+                <div class="split-bars" id="splitBarsContainer" aria-label="Speed per number chart"></div>
+              </div>
 
-          <button type="button" class="secondary-btn" id="btnInstallAppResult" hidden>
-            INSTALL APP
-          </button>
+              <!-- One-line replacement strips (replace chart, never add height) -->
+              <div class="results-promo-strip embed-reward-card" id="embedRewardCard" hidden role="status" aria-live="polite">
+                <span class="results-strip-badge">REWARD</span>
+                <p class="embed-reward-label" id="embedRewardLabel"></p>
+              </div>
 
-          <!-- Part D: One-time dismissible Daily Reminder Offer (never stacks with install prompt) -->
-          <div class="reminder-offer-card" id="reminderOfferCard" hidden role="region" aria-label="Daily reminder offer">
-            <p class="reminder-offer-text">Want a daily reminder for today's Sweep?</p>
-            <div class="reminder-offer-actions">
-              <button type="button" class="primary-btn reminder-offer-btn" id="btnAcceptReminderOffer">Turn on</button>
-              <button type="button" class="secondary-btn reminder-offer-btn" id="btnDismissReminderOffer">Not now</button>
+              <div class="results-promo-strip reminder-offer-card" id="reminderOfferCard" hidden role="region" aria-label="Daily reminder offer">
+                <span class="reminder-offer-text">Daily reminder?</span>
+                <div class="reminder-offer-actions">
+                  <button type="button" class="primary-btn reminder-offer-btn" id="btnAcceptReminderOffer">Turn on</button>
+                  <button type="button" class="secondary-btn reminder-offer-btn" id="btnDismissReminderOffer">Not now</button>
+                </div>
+              </div>
+
+              <button type="button" class="results-promo-strip secondary-btn results-install-strip" id="btnInstallAppResult" hidden>
+                Install App
+              </button>
+
+              <div class="results-promo-strip zero-score-tip-box" id="zeroScoreHelpWrap" hidden>
+                <span class="results-zero-tip-text">Flick NEXT TARGET out</span>
+                <button type="button" class="secondary-btn results-zero-help-btn" id="btnZeroScoreHowToPlay">How to play</button>
+              </div>
+
+              <a
+                href="#"
+                target="_blank"
+                rel="noopener sponsored"
+                class="results-promo-strip primary-btn sponsor-cta-btn"
+                id="btnEmbedSponsorCta"
+                hidden
+              >
+                <span id="embedSponsorCtaText">VISIT SPONSOR</span>
+              </a>
             </div>
           </div>
 
-          <a
-            href="#"
-            target="_blank"
-            rel="noopener sponsored"
-            class="primary-btn sponsor-cta-btn"
-            id="btnEmbedSponsorCta"
-            hidden
-          >
-            <span id="embedSponsorCtaText">VISIT SPONSOR</span>
-          </a>
-        </div>
-
-        <div class="modal-footer results-actions">
-          <button type="button" class="secondary-btn" id="btnChangeConfig">Home Screen</button>
-          <button type="button" class="primary-btn" id="btnPlayAgain">
-            <span>PLAY AGAIN</span>
-          </button>
+          <!-- f. Pinned actions: Primary CTA full width, then Share + Home equal row -->
+          <div class="results-actions-col">
+            <button type="button" class="primary-btn results-primary-btn" id="btnPlayAgain">
+              <span>Play again</span>
+            </button>
+            <div class="results-secondary-row">
+              <button type="button" class="secondary-btn share-result-btn" id="btnShareResult">
+                <span>Share</span>
+              </button>
+              <button type="button" class="secondary-btn" id="btnChangeConfig">Home Screen</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

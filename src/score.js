@@ -82,18 +82,24 @@ export function computeEndScreenComparison({
   const isNewBest = safeScore > 0 && safeScore > safePrevBest;
 
   let comparisonText = '';
+  let compactComparisonText = '';
   if (safePrevBest <= 0) {
     comparisonText = safeScore > 0 ? `First Best: ${safeScore} pts` : 'Best 0, you scored 0';
+    compactComparisonText = safeScore > 0 ? 'First best' : 'Best 0';
   } else if (diff > 0) {
     comparisonText = `Best ${safePrevBest}, you scored ${safeScore} (+${diff} New Best!)`;
+    compactComparisonText = `New best +${diff}`;
   } else if (diff === 0) {
     comparisonText = `Best ${safePrevBest}, you scored ${safeScore} (Tied your best!)`;
+    compactComparisonText = 'Tied best';
   } else {
     comparisonText = `Best ${safePrevBest}, you scored ${safeScore} (${diff})`;
+    compactComparisonText = `Best ${safePrevBest} (${diff})`;
   }
 
   let placesFromTop10 = null;
   let rankText = '';
+  let compactRankText = '';
   if (Array.isArray(leaderboardEntries) && leaderboardEntries.length > 0 && safeScore > 0) {
     const higherCount = leaderboardEntries.filter(
       (entry) => (Number(entry && entry.score) || 0) > safeScore
@@ -102,9 +108,11 @@ export function computeEndScreenComparison({
     if (rank > 10) {
       placesFromTop10 = rank - 10;
       rankText = `${placesFromTop10} ${placesFromTop10 === 1 ? 'place' : 'places'} from top 10`;
+      compactRankText = `${placesFromTop10} from top 10`;
     } else {
       placesFromTop10 = 0;
       rankText = `In the top 10 (#${rank})!`;
+      compactRankText = `Top 10, #${rank}`;
     }
   }
 
@@ -113,7 +121,9 @@ export function computeEndScreenComparison({
     diff,
     isNewBest,
     comparisonText,
+    compactComparisonText,
     placesFromTop10,
     rankText,
+    compactRankText,
   };
 }

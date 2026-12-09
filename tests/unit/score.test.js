@@ -86,8 +86,10 @@ describe('Part C: Unified headline points score, end-screen comparison, and API 
       leaderboardEntries: entries,
     });
     expect(cmp.comparisonText).toBe('Best 1050, you scored 990 (-60)');
+    expect(cmp.compactComparisonText).toBe('Best 1050 (-60)');
     expect(cmp.placesFromTop10).toBe(4);
     expect(cmp.rankText).toBe('4 places from top 10');
+    expect(cmp.compactRankText).toBe('4 from top 10');
 
     // Offline / no leaderboard entries hides rank line
     const offlineCmp = computeEndScreenComparison({
@@ -96,6 +98,17 @@ describe('Part C: Unified headline points score, end-screen comparison, and API 
       leaderboardEntries: null,
     });
     expect(offlineCmp.comparisonText).toBe('Best 995, you scored 1120 (+125 New Best!)');
+    expect(offlineCmp.compactComparisonText).toBe('New best +125');
     expect(offlineCmp.rankText).toBe('');
+    expect(offlineCmp.compactRankText).toBe('');
+
+    // Top 10 compact rank format
+    const topCmp = computeEndScreenComparison({
+      score: 1600,
+      previousBest: 1200,
+      leaderboardEntries: entries,
+    });
+    expect(topCmp.compactComparisonText).toBe('New best +400');
+    expect(topCmp.compactRankText).toBe('Top 10, #1');
   });
 });
