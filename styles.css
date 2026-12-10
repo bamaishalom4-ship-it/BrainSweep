@@ -1992,11 +1992,26 @@ body.results-active .site-footer {
 }
 
 .home-player-strip {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
   padding-bottom: 10px;
   border-bottom: 1px dashed var(--border-subtle);
+}
+
+.home-player-strip .home-streak-cluster {
+  justify-self: start;
+}
+
+.home-player-strip .top-player-center {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.home-player-strip .hamburger-menu-wrap {
+  justify-self: end;
 }
 
 .home-player-label {

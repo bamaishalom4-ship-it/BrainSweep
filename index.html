@@ -291,11 +291,14 @@
          ===================================================================== -->
     <div class="modal-backdrop home-screen-backdrop active" id="setupModal" role="dialog" aria-modal="true" aria-labelledby="setupBadgePill">
       <div class="modal-card home-screen-card">
-        <!-- Top Right Hamburger Menu Strip + Daily Streak Badge -->
+        <!-- Top Strip: Daily Streak Badge | Username | Hamburger Menu -->
         <div class="home-player-strip">
           <div class="home-streak-cluster">
             <span class="streak-fire-pill" id="homeStreakBadge" title="Daily Sweep Streak" aria-label="Daily Sweep Streak">🔥 0</span>
           </div>
+          <button type="button" class="top-player-center" id="btnChangeUser" title="Click to set or change Player Name">
+            <span class="top-player-name" id="currentPlayerName">GUEST</span>
+          </button>
           <div class="hamburger-menu-wrap" id="hamburgerMenuWrap">
             <button
               type="button"
