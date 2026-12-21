@@ -24,7 +24,7 @@
     if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
       return window.location.origin;
     }
-    return cfg.siteUrl || 'https://brainsweep-tau.vercel.app';
+    return cfg.siteUrl || 'https://brainsweep.madebykubo.com';
   }
 
   function buildQueryString() {

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#fc6200" />
   <title>Publisher Developer Kit &amp; Embed Generator â€” BrainSweep</title>
+  <link rel="canonical" href="https://brainsweep.madebykubo.com/developers/" />
   <link rel="icon" href="../icon.svg" type="image/svg+xml" />
   <script src="../config.js"></script>
   <style>
@@ -778,7 +779,7 @@ window.BrainSweep.close();</pre>
           <div class="doc-card">
             <h3>NODE SERVER (VERIFY REWARD TOKEN)</h3>
             <pre class="code-output" style="font-size: 0.78rem;">const verifyRes = await fetch(
-  `https://brainsweep-tau.vercel.app/api/reward/verify?token=${encodeURIComponent(token)}`,
+  `https://brainsweep.madebykubo.com/api/reward/verify?token=${encodeURIComponent(token)}`,
   { headers: { Authorization: `Bearer ${process.env.BRAINSWEEP_SECRET_KEY}` } }
 );
 const { valid, label, payload } = await verifyRes.json();</pre>

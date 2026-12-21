@@ -1,6 +1,8 @@
 /**
  * Plan 009 Step 1: 1080x1080 PNG Result Share Card (fixed strings + numbers only, no PII)
  */
+const DEFAULT_SITE_HOST = 'brainsweep.madebykubo.com';
+
 export async function renderShareCardBlob({
   score,
   foundCount,
@@ -10,7 +12,7 @@ export async function renderShareCardBlob({
   isDaily,
   dailyNum,
   streak,
-  siteUrl = 'brainsweep-tau.vercel.app',
+  siteUrl = DEFAULT_SITE_HOST,
   themeColors = {},
 }) {
   const size = 1080;
@@ -93,7 +95,7 @@ export async function renderShareCardBlob({
   }
 
   // Site URL footer
-  const cleanSite = String(siteUrl || 'brainsweep-tau.vercel.app')
+  const cleanSite = String(siteUrl || DEFAULT_SITE_HOST)
     .replace(/^https?:\/\//i, '')
     .replace(/\/$/, '');
   ctx.fillStyle = primary;

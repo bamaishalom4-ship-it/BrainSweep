@@ -51,6 +51,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
     return window.BRAINSWEEP_CONFIG || {};
   }
 
+  const DEFAULT_SITE_URL = 'https://brainsweep.madebykubo.com';
   const DEFAULT_LEADERBOARD_API_URL =
     'https://script.google.com/macros/s/AKfycbziXn-4cNUEga8XpnoPAF22gOtCH9cIFaj2HojI1A4Aap_yNzCWkss37ne3U3kEic-A/exec';
   const USER_STORAGE_KEY = STORAGE_KEYS.USER;
@@ -3752,7 +3753,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
   }
 
   function buildShareText() {
-    const siteUrl = (getAppConfig().siteUrl || 'https://brainsweep-tau.vercel.app').replace(/\/+$/, '');
+    const siteUrl = (getAppConfig().siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '');
     const s = state.lastResultSummary;
     if (!s) {
       return `Play BrainSweep — 60-Second Number Rush!\n${siteUrl}`;
@@ -3776,7 +3777,7 @@ import { computeHeadlineScore, computeEndScreenComparison } from './score.js';
 
       const originalLabel = btnShareResult.textContent;
       const summary = state.lastResultSummary || {};
-      const siteUrl = getAppConfig().siteUrl || 'https://brainsweep-tau.vercel.app';
+      const siteUrl = getAppConfig().siteUrl || DEFAULT_SITE_URL;
 
       // Plan 009 Step 1: 1080x1080 PNG Share Card (files share -> PNG download -> text fallback)
       try {

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://brainsweep-tau.vercel.app/sitemap.xml
+Sitemap: https://brainsweep.madebykubo.com/sitemap.xml
